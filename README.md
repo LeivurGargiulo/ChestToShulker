@@ -2,6 +2,8 @@
 
 ![The result pop-up after a run](docs/thumbnail.png)
 
+**Report issues to:** https://github.com/LeivurGargiulo/ChestToShulker/issues
+
 Fabric mod for Minecraft **26.3** (Java 25). Empties the chests around you into the shulker boxes in your
 inventory, sorted and compact, without lagging the server.
 
