@@ -16,7 +16,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -55,11 +55,12 @@ public class ChestToShulkerClient implements ClientModInitializer {
         // Button outside the inventory window, left side, aligned with its bottom edge.
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (!(screen instanceof InventoryScreen)) return;
-            Button button = Button.builder(Component.literal("S"),
-                            b -> client.setScreenAndShow(new OrganizeScreen(screen)))
-                    .bounds(0, 0, BUTTON_SIZE, BUTTON_SIZE)
-                    .tooltip(Tooltip.create(Lang.t("button.tooltip")))
+            SpriteIconButton button = SpriteIconButton.builder(Lang.t("button.tooltip"),
+                            b -> client.setScreenAndShow(new OrganizeScreen(screen)), true)
+                    .size(BUTTON_SIZE, BUTTON_SIZE)
+                    .sprite(Identifier.fromNamespaceAndPath(ChestToShulker.MOD_ID, "organize"), 16, 16)
                     .build();
+            button.setTooltip(Tooltip.create(Lang.t("button.tooltip")));
             place(button, screen);
             Screens.getWidgets(screen).add(button);
             // The window slides sideways when the recipe book opens, so follow it every frame.
@@ -67,7 +68,7 @@ public class ChestToShulkerClient implements ClientModInitializer {
         });
     }
 
-    private static void place(Button button, Screen screen) {
+    private static void place(SpriteIconButton button, Screen screen) {
         AbstractContainerScreenAccessor window = (AbstractContainerScreenAccessor) screen;
         button.setX(Math.max(2, window.chesttoshulker$leftPos() - BUTTON_SIZE - 2));
         button.setY(window.chesttoshulker$topPos() + window.chesttoshulker$imageHeight() - BUTTON_SIZE);

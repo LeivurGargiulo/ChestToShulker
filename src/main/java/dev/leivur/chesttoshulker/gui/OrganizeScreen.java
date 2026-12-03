@@ -3,83 +3,140 @@ package dev.leivur.chesttoshulker.gui;
 import dev.leivur.chesttoshulker.ChestToShulkerClient;
 import dev.leivur.chesttoshulker.data.ClientConfig;
 import dev.leivur.chesttoshulker.data.Lang;
+import dev.leivur.chesttoshulker.filter.FilterCheck;
 import dev.leivur.chesttoshulker.group.GroupMode;
+import dev.leivur.chesttoshulker.gui.widgets.ConfigSlider;
+import dev.leivur.chesttoshulker.gui.widgets.Dropdown;
+import dev.leivur.chesttoshulker.gui.widgets.Widgets;
 import dev.leivur.chesttoshulker.net.CancelPayload;
+import dev.leivur.chesttoshulker.net.ProgressPayload;
+import dev.leivur.chesttoshulker.net.RequestPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Panel opened from the inventory button: mode, radius, mixing, item filters, start and stop. */
+/**
+ * Panel opened from the inventory button: mode, radius, spill, item filters, start and stop. Filters are checked as you
+ * type, and the status line shows the problem, the live progress, or that it is ready.
+ */
 public class OrganizeScreen extends Screen {
+    private static final int TITLE_H = 14;
+    private static final int LABEL_H = 11;
+
     private final Screen parent;
+    private UiLayout layout;
     private EditBox includeBox;
     private EditBox excludeBox;
+    private Button startButton;
+    private Button stopButton;
+    private List<FilterCheck.Problem> includeProblems = List.of();
+    private List<FilterCheck.Problem> excludeProblems = List.of();
+
+    // y positions computed in init() so rendering and widgets always agree
+    private int top;
+    private int whatLabelY;
+    private int filtersLabelY;
+    private int includeLabelY;
+    private int excludeLabelY;
+    private int statusY;
 
     public OrganizeScreen(Screen parent) {
-        super(Component.literal("ChestToShulker"));
+        super(Lang.t("panel.title"));
         this.parent = parent;
     }
 
     @Override
     protected void init() {
         ClientConfig c = ClientConfig.get();
-        int left = this.width / 2 - 155;
-        int right = this.width / 2 + 5;
-        int y = 30;
-        int step = 22;
+        layout = new UiLayout(this.width, this.height);
+        int left = layout.left();
+        int right = layout.rightX();
+        int half = layout.halfWidth();
+        int full = layout.width();
 
-        this.addRenderableWidget(Button.builder(modeText(c.mode), b -> {
-            saveText(); // the dropdown rebuilds this screen from the saved state when it closes
-            List<DropdownScreen.Option<GroupMode>> options = new ArrayList<>();
-            for (GroupMode m : GroupMode.values()) options.add(new DropdownScreen.Option<>(modeName(m), m));
-            this.minecraft.setScreenAndShow(new DropdownScreen<>(this, left, y, 150, options, c.mode, v -> {
-                c.mode = v;
-                ClientConfig.save();
-            }));
-        }).bounds(left, y, 150, 20).build());
+        top = layout.top(250);
+        int y = top + TITLE_H;
+        whatLabelY = y;
+        y += LABEL_H;
 
-        this.addRenderableWidget(new ConfigSlider(right, y, Lang.s("panel.radius"), 1, c.radius,
-                t -> 1 + t * 47, v -> (v - 1) / 47, v -> Lang.s("panel.blocks", (int) v), v -> c.radius = (int) v));
+        List<Dropdown.Option<GroupMode>> modes = new ArrayList<>();
+        for (GroupMode m : GroupMode.values()) modes.add(new Dropdown.Option<>(modeName(m), m));
+        Button mode = Dropdown.button(this, left, y, half, 20, Component.literal(Lang.s("panel.mode") + ": "), modes, c.mode, v -> {
+            c.mode = v;
+            ClientConfig.save();
+        });
+        mode.setTooltip(Tooltip.create(Lang.t("panel.mode_tip")));
+        this.addRenderableWidget(mode);
 
-        this.addRenderableWidget(Button.builder(mixText(c.mixOverflow), b -> {
-            c.mixOverflow = !c.mixOverflow;
-            b.setMessage(mixText(c.mixOverflow));
-        }).bounds(left, y + step, 150, 20).build());
+        ConfigSlider radius = new ConfigSlider(right, y, half, Lang.s("panel.radius"), 1, c.radius,
+                t -> 1 + t * 47, v -> (v - 1) / 47, v -> Lang.s("panel.blocks", (int) v), v -> c.radius = (int) v);
+        radius.setTooltip(Tooltip.create(Lang.t("panel.radius_tip")));
+        this.addRenderableWidget(radius);
+        y += UiLayout.ROW;
 
-        this.addRenderableWidget(Button.builder(Lang.t("panel.options"), b -> {
+        this.addRenderableWidget(Widgets.toggle(left, y, half, "panel.spill", "panel.spill_tip",
+                () -> c.mixOverflow, v -> c.mixOverflow = v));
+        this.addRenderableWidget(Widgets.plain(right, y, half, Lang.t("panel.options"), Lang.t("panel.options_tip"), b -> {
             saveText();
             this.minecraft.setScreenAndShow(new OptionsScreen(this));
-        }).bounds(right, y + step, 150, 20).build());
+        }));
+        y += UiLayout.ROW + 4;
 
-        this.includeBox = new EditBox(this.font, left, y + step * 3, 310, 20, Lang.t("panel.include"));
-        this.includeBox.setMaxLength(500);
-        this.includeBox.setHint(Component.literal("minecraft:stone, #minecraft:logs"));
-        this.includeBox.setValue(c.include);
-        this.addRenderableWidget(this.includeBox);
+        filtersLabelY = y;
+        y += LABEL_H;
+        includeLabelY = y;
+        y += LABEL_H;
+        includeBox = filterBox(left, y, full, "panel.include", "panel.include_tip", "minecraft:stone, #minecraft:logs",
+                c.include, p -> includeProblems = p);
+        y += UiLayout.ROW + 2;
+        excludeLabelY = y;
+        y += LABEL_H;
+        excludeBox = filterBox(left, y, full, "panel.exclude", "panel.exclude_tip", "minecraft:diamond, #minecraft:ores",
+                c.exclude, p -> excludeProblems = p);
+        y += UiLayout.ROW + 4;
 
-        this.excludeBox = new EditBox(this.font, left, y + step * 5, 310, 20, Lang.t("panel.exclude"));
-        this.excludeBox.setMaxLength(500);
-        this.excludeBox.setHint(Component.literal("minecraft:diamond, #minecraft:ores"));
-        this.excludeBox.setValue(c.exclude);
-        this.addRenderableWidget(this.excludeBox);
+        statusY = y;
+        y += 14;
 
-        this.addRenderableWidget(Button.builder(Lang.t("panel.start"), b -> {
+        startButton = this.addRenderableWidget(Widgets.plain(left, y, half, Lang.t("panel.start"), Lang.t("panel.start_tip"), b -> {
             saveText();
             ChestToShulkerClient.sendRequest();
             onClose();
-        }).bounds(left, this.height - 48, 150, 20).build());
-        this.addRenderableWidget(Button.builder(Lang.t("panel.stop"), b -> {
+        }));
+        stopButton = this.addRenderableWidget(Widgets.plain(right, y, half, Lang.t("panel.stop"), Lang.t("panel.stop_tip"), b -> {
             if (ClientPlayNetworking.canSend(CancelPayload.TYPE)) ClientPlayNetworking.send(new CancelPayload());
-        }).bounds(right, this.height - 48, 150, 20).build());
-        this.addRenderableWidget(Button.builder(Lang.t("gui.done"), b -> onClose())
-                .bounds(this.width / 2 - 100, this.height - 24, 200, 20).build());
+        }));
+        y += UiLayout.ROW;
+        this.addRenderableWidget(Widgets.plain(left, y, full, Lang.t("gui.done"), null, b -> onClose()));
+    }
+
+    private EditBox filterBox(int x, int y, int w, String labelKey, String tipKey, String hint, String value,
+                              java.util.function.Consumer<List<FilterCheck.Problem>> problems) {
+        EditBox box = new EditBox(this.font, x, y, w, 20, Lang.t(labelKey));
+        box.setMaxLength(500);
+        box.setHint(Component.literal(hint));
+        box.setTooltip(Tooltip.create(Lang.t(tipKey)));
+        box.setResponder(text -> {
+            List<FilterCheck.Problem> found = FilterCheck.check(text, OrganizeScreen::itemExists);
+            problems.accept(found);
+            box.setTextColor(found.isEmpty() ? 0xFFE0E0E0 : Widgets.RED);
+        });
+        box.setValue(value); // fires the responder, which sets the problems and the color for the saved text
+        return this.addRenderableWidget(box);
+    }
+
+    private static boolean itemExists(String id) {
+        Identifier parsed = Identifier.tryParse(id);
+        return parsed != null && BuiltInRegistries.ITEM.containsKey(parsed);
     }
 
     private void saveText() {
@@ -93,62 +150,56 @@ public class OrganizeScreen extends Screen {
         return Lang.t("mode." + m.name().toLowerCase());
     }
 
-    private static Component modeText(GroupMode m) {
-        return Component.literal(Lang.s("panel.mode") + ": ").append(modeName(m)).append(" ▼");
+    private boolean serverHasMod() {
+        return ClientPlayNetworking.canSend(RequestPayload.TYPE);
     }
 
-    private static Component mixText(boolean on) {
-        return Component.literal(Lang.s("panel.spill") + ": " + Lang.s(on ? "gui.on" : "gui.off"));
+    private boolean running() {
+        ProgressPayload p = ChestToShulkerClient.lastProgress;
+        return p != null && p.state() < ProgressPayload.DONE;
     }
 
-    /** Slider with a custom mapping between the 0..1 handle position and the real value. */
-    private static class ConfigSlider extends AbstractSliderButton {
-        private final String label;
-        private final double step;
-        private final java.util.function.DoubleUnaryOperator toValue;
-        private final java.util.function.DoubleFunction<String> format;
-        private final java.util.function.DoubleConsumer set;
-
-        ConfigSlider(int x, int y, String label, double step, double current,
-                     java.util.function.DoubleUnaryOperator toValue, java.util.function.DoubleUnaryOperator toPos,
-                     java.util.function.DoubleFunction<String> format, java.util.function.DoubleConsumer set) {
-            super(x, y, 150, 20, Component.empty(), Math.max(0, Math.min(1, toPos.applyAsDouble(current))));
-            this.label = label;
-            this.step = step;
-            this.toValue = toValue;
-            this.format = format;
-            this.set = set;
-            updateMessage();
+    /** Text and color of the status line, by priority: no server, bad filter, run in progress, ready. */
+    private Component status(int[] color) {
+        color[0] = Widgets.RED;
+        if (!serverHasMod()) return Lang.t("panel.no_server");
+        color[0] = Widgets.YELLOW;
+        FilterCheck.Problem p = !includeProblems.isEmpty() ? includeProblems.get(0)
+                : !excludeProblems.isEmpty() ? excludeProblems.get(0) : null;
+        if (p != null) return Lang.t("panel.filter_problem", p.entry(), Lang.s("panel.problem_" + p.reason()));
+        color[0] = Widgets.GREY;
+        if (running()) {
+            ProgressPayload prog = ChestToShulkerClient.lastProgress;
+            return Lang.t("panel.running", prog.itemsMoved(), prog.containersLeft());
         }
-
-        private double real() {
-            double raw = this.toValue.applyAsDouble(this.value);
-            return Math.round(raw / this.step) * this.step;
-        }
-
-        @Override
-        protected void updateMessage() {
-            this.setMessage(Component.literal(this.label + ": " + this.format.apply(real())));
-        }
-
-        @Override
-        protected void applyValue() {
-            this.set.accept(real());
-        }
+        return Lang.t("panel.ready");
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        boolean ok = serverHasMod() && includeProblems.isEmpty() && excludeProblems.isEmpty();
+        startButton.active = ok && !running();
+        stopButton.active = serverHasMod() && running();
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        int left = this.width / 2 - 155;
-        graphics.centeredText(this.font, this.title, this.width / 2, 12, 0xFFFFFFFF);
-        graphics.text(this.font, Lang.t("panel.include"), left, 30 + 22 * 3 - 11, 0xFFAAAAAA);
-        graphics.text(this.font, Lang.t("panel.exclude"), left, 30 + 22 * 5 - 11, 0xFFAAAAAA);
+
+        int left = layout.left();
+        graphics.centeredText(this.font, this.title, this.width / 2, top, Widgets.WHITE);
+        graphics.text(this.font, Lang.t("panel.section_what"), left, whatLabelY, Widgets.GREY);
+        graphics.text(this.font, Lang.t("panel.section_filters"), left, filtersLabelY, Widgets.GREY);
+        graphics.text(this.font, Lang.t("panel.include"), left, includeLabelY, Widgets.WHITE);
+        graphics.text(this.font, Lang.t("panel.exclude"), left, excludeLabelY, Widgets.WHITE);
+        int[] color = new int[1];
+        graphics.text(this.font, status(color), left, statusY, color[0]);
     }
 
     @Override
     public void onClose() {
         saveText();
         this.minecraft.setScreenAndShow(this.parent);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
     }
 }
