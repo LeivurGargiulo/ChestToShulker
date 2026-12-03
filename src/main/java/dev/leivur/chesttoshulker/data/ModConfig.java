@@ -2,6 +2,7 @@ package dev.leivur.chesttoshulker.data;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import dev.leivur.chesttoshulker.ChestToShulker;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -15,6 +16,10 @@ public final class ModConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static ModConfig instance = new ModConfig();
 
+    /** Master switch: when false every request is refused. */
+    public boolean enabled = true;
+    /** Dimension ids (e.g. minecraft:the_nether) where the mod does nothing. */
+    public List<String> disabledDimensions = new ArrayList<>();
     /** Max search radius (blocks) a client may request. */
     public int maxRadius = 12;
     /** Block positions inspected per tick during the scan phase. */
@@ -75,6 +80,7 @@ public final class ModConfig {
         return instance;
     }
 
+    /** Reads the file (missing keys keep their defaults), fixes bad values and writes it back. */
     public static void load() {
         Path path = dir().resolve("config.json");
         try {
@@ -83,10 +89,22 @@ public final class ModConfig {
                 ModConfig loaded = GSON.fromJson(Files.readString(path), ModConfig.class);
                 if (loaded != null) instance = loaded;
             }
-            instance.clamp();
-            Files.writeString(path, GSON.toJson(instance));
         } catch (IOException | RuntimeException e) {
-            instance = new ModConfig();
+            // Keep what is loaded and do not write over a file the admin may be half way through editing.
+            ChestToShulker.LOGGER.error("Could not read {}, keeping the previous settings and NOT rewriting the file", path, e);
+            instance.clamp();
+            return;
+        }
+        instance.clamp();
+        save();
+    }
+
+    public static void save() {
+        try {
+            Files.createDirectories(dir());
+            Files.writeString(dir().resolve("config.json"), GSON.toJson(instance));
+        } catch (IOException e) {
+            ChestToShulker.LOGGER.error("Could not write the config", e);
         }
     }
 
@@ -96,6 +114,7 @@ public final class ModConfig {
         maxStacksPerTick = Math.max(1, maxStacksPerTick);
         maxMicrosPerTick = Math.max(100, maxMicrosPerTick);
         cooldownTicks = Math.max(0, cooldownTicks);
+        if (disabledDimensions == null) disabledDimensions = new ArrayList<>();
         if (blacklist == null) blacklist = new ArrayList<>();
         if (whitelist == null) whitelist = new ArrayList<>();
         if (categories == null) categories = defaultCategories();

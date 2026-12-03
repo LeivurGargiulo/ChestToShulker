@@ -73,6 +73,15 @@ public class ServerStressTest implements ModInitializer {
                     player.setPos(center.getX() + 0.5, center.getY(), center.getZ() + 0.5);
                     chests = StressSupport.buildChests(level, center, 12, 3, 42L);
                     log("chests built: " + chests.size());
+                    // operator command: set an option, check it applied and was clamped, then put it back
+                    var cfg = dev.leivur.chesttoshulker.data.ModConfig.get();
+                    int oldRadius = cfg.maxRadius;
+                    server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "chesttoshulker set maxRadius 20");
+                    if (cfg.maxRadius != 20) fail("/chesttoshulker set maxRadius 20 did not apply: " + cfg.maxRadius);
+                    server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "chesttoshulker set maxRadius 9999");
+                    if (cfg.maxRadius != 48) fail("/chesttoshulker set maxRadius 9999 was not clamped to 48: " + cfg.maxRadius);
+                    cfg.maxRadius = oldRadius;
+                    dev.leivur.chesttoshulker.data.ModConfig.save();
                     stage = Stage.RUN_1;
                     prepareRun(1, 30);
                 }

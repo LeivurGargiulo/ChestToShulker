@@ -1,5 +1,6 @@
 package dev.leivur.chesttoshulker;
 
+import dev.leivur.chesttoshulker.command.ChestCommands;
 import dev.leivur.chesttoshulker.data.ModConfig;
 import dev.leivur.chesttoshulker.filter.ItemMatcher;
 import dev.leivur.chesttoshulker.group.GroupMode;
@@ -9,6 +10,7 @@ import dev.leivur.chesttoshulker.net.CancelPayload;
 import dev.leivur.chesttoshulker.net.ProgressPayload;
 import dev.leivur.chesttoshulker.net.RequestPayload;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -42,6 +44,9 @@ public class ChestToShulker implements ModInitializer {
                     if (job != null) job.cancel();
                 }));
 
+        CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
+                dispatcher.register(ChestCommands.build()));
+
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (JOBS.isEmpty()) return;
             JOBS.values().removeIf(job -> {
@@ -54,6 +59,17 @@ public class ChestToShulker implements ModInitializer {
             if (job != null) job.cancel();
             COOLDOWN.remove(handler.getPlayer().getUUID());
         });
+    }
+
+    /** Re-reads config.json and rebuilds the category rules (used by /chesttoshulker reload). */
+    public static void reloadConfig() {
+        ModConfig.load();
+        Grouper.reload(ModConfig.get());
+    }
+
+    /** Rebuilds the category and filter rules from the in-memory config (after /chesttoshulker set). */
+    public static void reloadConfigRules() {
+        Grouper.reload(ModConfig.get());
     }
 
     /** True while the player has a running job (used by tests). */
@@ -70,7 +86,16 @@ public class ChestToShulker implements ModInitializer {
 
     static void start(ServerPlayer player, RequestPayload req) {
         UUID id = player.getUUID();
-        if (JOBS.containsKey(id)) return;
+        if (JOBS.containsKey(id) || !player.isAlive() || player.isSpectator()) return;
+        ModConfig cfg = ModConfig.get();
+        if (!cfg.enabled) {
+            player.sendSystemMessage(Component.translatable("chesttoshulker.disabled"), true);
+            return;
+        }
+        if (cfg.disabledDimensions.contains(player.level().dimension().identifier().toString())) {
+            player.sendSystemMessage(Component.translatable("chesttoshulker.disabled_here"), true);
+            return;
+        }
         long now = player.level().getGameTime();
         Long until = COOLDOWN.get(id);
         if (until != null && now < until) {

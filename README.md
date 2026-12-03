@@ -61,6 +61,8 @@ Shulker boxes themselves are never moved. Items stay in the chest if nothing fit
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `enabled` | true | Master switch: when false every request is refused |
+| `disabledDimensions` | `[]` | Dimension ids (e.g. `minecraft:the_nether`) where the mod does nothing |
 | `maxRadius` | 12 | Highest radius a client may ask for (max 48) |
 | `scanBlocksPerTick` | 4096 | Block positions inspected per tick while scanning |
 | `maxStacksPerTick` | 64 | Stacks moved per tick |
@@ -71,7 +73,13 @@ Shulker boxes themselves are never moved. Items stay in the chest if nothing fit
 | `categories` | see below | Rules for the category mode, first match wins |
 
 Categories are a list of `{ "name": "...", "entries": ["minecraft:stone", "#minecraft:logs"] }`. Defaults:
-`ores`, `wood`, `stone`, `dirt`, `gear`, `food`, `plants`. Edit the file and restart to change them.
+`ores`, `wood`, `stone`, `dirt`, `gear`, `food`, `plants`. Edit the file and run `/chesttoshulker reload` to change them.
+
+### Changing it in game
+Operators (permission level 2) can edit the config without restarting: `/chesttoshulker show`, `/chesttoshulker get <option>`,
+`/chesttoshulker set <option> <value>` (saved to the file; lists are comma separated, `none` clears them) and
+`/chesttoshulker reload` (re-reads the file, including categories). A file that cannot be parsed is never overwritten:
+the error is logged and the previous settings stay.
 
 ## How it stays light
 

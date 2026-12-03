@@ -93,6 +93,7 @@ public final class ShulkerBin {
     public ItemStack insert(ItemStack stack) {
         ItemStack rest = stack.copy();
         if (!usable) return rest;
+        int before = rest.getCount();
         for (int i = 0; i < SIZE && !rest.isEmpty(); i++) {
             ItemStack s = items.get(i);
             if (s.isEmpty() || !ItemStack.isSameItemSameComponents(s, rest)) continue;
@@ -111,7 +112,7 @@ public final class ShulkerBin {
             rest.shrink(move);
             dirty = true;
         }
-        if (dirty) {
+        if (rest.getCount() < before) { // something really went in (an earlier insert may have left dirty set)
             keys.add(Grouper.key(stack, mode));
             touched = true;
         }
