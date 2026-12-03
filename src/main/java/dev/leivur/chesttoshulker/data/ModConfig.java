@@ -1,4 +1,4 @@
-package dev.leivur.chesttoshulker.config;
+package dev.leivur.chesttoshulker.data;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Server-side limits. The client can never exceed these. */
+/** Server-side limits and filters at config/chesttoshulker/config.json. The client can never exceed these. */
 public final class ModConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static ModConfig instance = new ModConfig();
@@ -67,13 +67,18 @@ public final class ModConfig {
                 new Category("plants", "#minecraft:flowers", "#minecraft:small_flowers", "#minecraft:mushrooms")));
     }
 
+    public static Path dir() {
+        return FabricLoader.getInstance().getConfigDir().resolve("chesttoshulker");
+    }
+
     public static ModConfig get() {
         return instance;
     }
 
     public static void load() {
-        Path path = FabricLoader.getInstance().getConfigDir().resolve("chesttoshulker.json");
+        Path path = dir().resolve("config.json");
         try {
+            Files.createDirectories(dir());
             if (Files.exists(path)) {
                 ModConfig loaded = GSON.fromJson(Files.readString(path), ModConfig.class);
                 if (loaded != null) instance = loaded;

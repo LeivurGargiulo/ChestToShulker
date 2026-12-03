@@ -1,6 +1,7 @@
 package dev.leivur.chesttoshulker.gametest;
 
 import dev.leivur.chesttoshulker.ChestToShulkerClient;
+import dev.leivur.chesttoshulker.data.ClientConfig;
 import dev.leivur.chesttoshulker.net.ProgressPayload;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -40,21 +41,34 @@ public class PanelGameTest implements FabricClientGameTest {
             context.waitTicks(5);
             context.takeScreenshot("2-panel");
 
-            // Cycle the mode once (per item -> by category) and back, to exercise the button.
-            context.clickScreenButton("Mode: one item per shulker");
+            // The mode picker is a dropdown drawn over the panel.
+            context.clickScreenButton("Mode: One item per shulker ▼");
             context.waitTicks(3);
-            context.takeScreenshot("3-panel-category-mode");
-            context.clickScreenButton("Mode: by category");
-            context.clickScreenButton("Mode: mixed, compact");
-            context.waitTicks(2); // back to per item
+            context.takeScreenshot("3-mode-dropdown");
+            context.runOnClient(mc -> mc.gui.screen().onClose());
+            context.waitTicks(3);
+
+            // Options screen in English and Spanish.
+            context.clickScreenButton("Options...");
+            context.waitTicks(3);
+            context.takeScreenshot("4-options-english");
+            context.runOnClient(mc -> ClientConfig.get().language = ClientConfig.Language.SPANISH);
+            context.runOnClient(mc -> mc.gui.screen().onClose());
+            context.waitTicks(3);
+            context.takeScreenshot("5-panel-spanish");
+            context.runOnClient(mc -> ClientConfig.get().language = ClientConfig.Language.ENGLISH);
+            context.runOnClient(mc -> mc.setScreenAndShow(mc.gui.screen())); // re-init the panel in English
+            context.waitTicks(3);
 
             context.clickScreenButton("Start");
+            context.waitTicks(15);
+            context.takeScreenshot("6-toast-while-running");
             context.waitFor(mc -> {
                 ProgressPayload p = ChestToShulkerClient.lastProgress;
                 return p != null && p.state() >= ProgressPayload.DONE;
             }, 1200);
             context.waitTicks(5);
-            context.takeScreenshot("4-after-run");
+            context.takeScreenshot("7-result-toast");
 
             world.getServer().runOnServer(server -> {
                 ServerPlayer p = server.getPlayerList().getPlayers().get(0);

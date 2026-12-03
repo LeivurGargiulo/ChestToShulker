@@ -20,6 +20,7 @@ public final class ShulkerBin {
     private final Set<String> keys = new HashSet<>();
     private final GroupMode mode;
     private boolean dirty;
+    private boolean touched;
 
     public ShulkerBin(int inventorySlot, ItemStack shulker, GroupMode mode) {
         this.inventorySlot = inventorySlot;
@@ -77,8 +78,21 @@ public final class ShulkerBin {
             rest.shrink(move);
             dirty = true;
         }
-        if (dirty) keys.add(Grouper.key(stack, mode));
+        if (dirty) {
+            keys.add(Grouper.key(stack, mode));
+            touched = true;
+        }
         return rest;
+    }
+
+    /** True once something was put into this shulker during the run. */
+    public boolean isTouched() {
+        return touched;
+    }
+
+    /** How many different item types the shulker holds right now. */
+    public int distinctItems() {
+        return (int) items.stream().filter(s -> !s.isEmpty()).map(ItemStack::getItem).distinct().count();
     }
 
     public boolean isDirty() {

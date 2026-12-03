@@ -4,12 +4,21 @@
   "version": "${version}",
   "name": "ChestToShulker",
   "description": "Move the contents of nearby chests into the shulker boxes in your inventory, sorted and compact, in server-side time-budgeted batches.",
-  "authors": ["Leivur Gargiulo"],
+  "authors": [
+    "Leivur Gargiulo"
+  ],
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.leivur.chesttoshulker.ChestToShulker"],
-    "client": ["dev.leivur.chesttoshulker.ChestToShulkerClient"]
+    "main": [
+      "dev.leivur.chesttoshulker.ChestToShulker"
+    ],
+    "client": [
+      "dev.leivur.chesttoshulker.ChestToShulkerClient"
+    ],
+    "modmenu": [
+      "dev.leivur.chesttoshulker.ModMenuIntegration"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.19.3",
@@ -17,5 +26,11 @@
     "java": ">=25",
     "fabric-api": "*"
   },
-  "suggests": { "easyshulkerboxes": "*" }
+  "suggests": {
+    "easyshulkerboxes": "*",
+    "modmenu": "*"
+  },
+  "mixins": [
+    "chesttoshulker.mixins.json"
+  ]
 }

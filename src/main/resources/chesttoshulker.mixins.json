@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "dev.leivur.chesttoshulker.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "AbstractContainerScreenAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

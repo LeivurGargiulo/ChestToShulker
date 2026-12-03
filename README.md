@@ -1,5 +1,7 @@
 # ChestToShulker
 
+![The result pop-up after a run](docs/thumbnail.png)
+
 Fabric mod for Minecraft **26.3** (Java 25). Empties the chests around you into the shulker boxes in your
 inventory, sorted and compact, without lagging the server.
 
@@ -16,10 +18,16 @@ does the moving, the client only sends a request and shows progress. In singlepl
 
 ## Use
 
-- **Inventory button** (`S`, next to the inventory window) opens the panel.
+- **Inventory button** (`S`): outside the inventory window, on the left, level with its bottom edge. It follows
+  the window when the recipe book opens, and stays out of the way of mods that use the top-right.
 - **Keys** (rebindable): `G` runs with your saved settings, `H` opens the panel.
+- **Result pop-up**: when a run ends you get a toast with what happened: items moved from how many chests into how
+  many shulkers, how many items did not fit (not enough shulker space), and whether items were mixed or not.
+- **Options** (button in the panel, or Mod Menu): language (Auto / English / Español) and the pop-up on/off.
 
-Panel options (saved in `config/chesttoshulker-client.json`):
+![Panel](docs/panel.png)
+
+Panel options (saved in `config/chesttoshulker/client.json`):
 
 | Option | What it does |
 | --- | --- |
@@ -43,7 +51,7 @@ Filter entries are separated by commas or spaces. Use item ids (`minecraft:diamo
 Stacks are merged into partial stacks first, so shulkers end up full (27/27) instead of full of half stacks.
 Shulker boxes themselves are never moved. Items stay in the chest if nothing fits, so nothing is ever lost.
 
-## Server config (`config/chesttoshulker.json`)
+## Server config (`config/chesttoshulker/config.json`)
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -77,11 +85,11 @@ The work is server side and never opens a chest GUI:
 ./gradlew runClientGameTest# windowed client: inventory button, panel, Start, verifies the result
 ```
 
-`runServerTest` checks that no item is lost or duplicated, that per-item shulkers are never mixed, that running out
+`runServerTest` checks that no item is lost or duplicated, that the reported counts are right, that per-item shulkers are never mixed, that running out
 of shulkers is handled, and that no tick goes over 50 ms. Screenshots from the client test land in
 `build/run/clientGameTest/screenshots`.
 
-Last local run: 432 chests, 27,727 items moved in 17 ticks, worst tick 7.6 ms, 0 items lost.
+Last local run: 432 chests, 27,727 items moved in 17 ticks, worst tick 6.7 ms, 0 items lost.
 
 ## License
 

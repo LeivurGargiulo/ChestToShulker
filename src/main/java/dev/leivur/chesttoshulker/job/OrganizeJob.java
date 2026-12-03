@@ -1,6 +1,6 @@
 package dev.leivur.chesttoshulker.job;
 
-import dev.leivur.chesttoshulker.config.ModConfig;
+import dev.leivur.chesttoshulker.data.ModConfig;
 import dev.leivur.chesttoshulker.group.GroupMode;
 import dev.leivur.chesttoshulker.group.Grouper;
 import dev.leivur.chesttoshulker.net.ProgressPayload;
@@ -17,7 +17,9 @@ import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -55,6 +57,7 @@ public final class OrganizeJob {
     private BinPlanner planner;
     private int moved;
     private int leftover;
+    private final Set<Container> usedChests = new HashSet<>();
     private int lastReport;
 
     public OrganizeJob(ServerPlayer player, Options o, Consumer<ProgressPayload> reporter) {
@@ -174,6 +177,7 @@ public final class OrganizeJob {
                 moved += done;
                 r.container().setItem(r.slot(), rest.isEmpty() ? ItemStack.EMPTY : rest);
                 r.container().setChanged();
+                usedChests.add(r.container());
             }
             leftover += rest.getCount();
         }
@@ -212,6 +216,16 @@ public final class OrganizeJob {
     private void report(int state) {
         lastReport = (int) level.getGameTime();
         int left = refs == null ? sources.size() : refs.size() - refCursor;
-        reporter.accept(new ProgressPayload(state, moved, Math.max(0, left), leftover));
+        int shulkers = 0;
+        boolean mixed = false;
+        if (bins != null) {
+            for (ShulkerBin b : bins) {
+                if (!b.isTouched()) continue;
+                shulkers++;
+                mixed |= b.distinctItems() > 1;
+            }
+        }
+        reporter.accept(new ProgressPayload(state, moved, Math.max(0, left), leftover, usedChests.size(), shulkers,
+                mixed));
     }
 }

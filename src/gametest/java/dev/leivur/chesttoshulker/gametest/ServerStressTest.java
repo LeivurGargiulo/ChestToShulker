@@ -1,7 +1,7 @@
 package dev.leivur.chesttoshulker.gametest;
 
 import dev.leivur.chesttoshulker.ChestToShulker;
-import dev.leivur.chesttoshulker.config.ModConfig;
+import dev.leivur.chesttoshulker.data.ModConfig;
 import dev.leivur.chesttoshulker.filter.ItemMatcher;
 import dev.leivur.chesttoshulker.group.GroupMode;
 import dev.leivur.chesttoshulker.job.OrganizeJob;
@@ -121,7 +121,8 @@ public class ServerStressTest implements ModInitializer {
                 + " leftover=" + (p == null ? 0 : p.leftover()) + " ticks=" + jobTicks
                 + " maxTickMs=" + String.format("%.2f", maxJobTick / 1e6)
                 + " chestItemsLeft=" + StressSupport.chestItems(chests) + " conserved=" + conserved
-                + " maxTypesPerShulker=" + StressSupport.maxTypesPerShulker(player));
+                + " maxTypesPerShulker=" + StressSupport.maxTypesPerShulker(player)
+                + (p == null ? "" : " chests=" + p.chests() + " shulkers=" + p.shulkers() + " mixed=" + p.mixed()));
         if (!conserved) fail("run " + run + ": items lost or duplicated\n before=" + before + "\n after=" + after);
         if (maxJobTick > MAX_TICK_NANOS) fail("run " + run + ": tick exceeded 50ms");
         if (p == null) fail("run " + run + ": no progress reported");
@@ -135,13 +136,18 @@ public class ServerStressTest implements ModInitializer {
             }
             log("non-empty chests by position: " + byLayer + " player=" + player.blockPosition());
         }
+        if (p != null && p.itemsMoved() > 0 && (p.chests() < 1 || p.shulkers() < 1)) fail("run " + run + ": counters empty");
+        if (p != null && run <= 2 && p.mixed()) fail("run " + run + ": reported mixed in PER_ITEM mode");
+        if (p != null && run == 3 && !p.mixed()) fail("run 3: should report mixed items");
         if (run == 1) {
+            if (p.chests() < 300) fail("run 1: expected chests close to 432, got " + p.chests());
             if (p.state() != ProgressPayload.DONE) fail("run 1 should fit everything, state=" + p.state());
             if (StressSupport.chestItems(chests) != 0) fail("run 1: chests not empty");
             if (StressSupport.maxTypesPerShulker(player) != 1) fail("run 1: shulkers were mixed in PER_ITEM mode");
         }
         if (run == 2) {
             if (p.state() != ProgressPayload.NO_SPACE) fail("run 2 should run out of space, state=" + p.state());
+            if (p.shulkers() != 2 || p.leftover() <= 0) fail("run 2: expected 2 shulkers and leftovers");
             if (StressSupport.maxTypesPerShulker(player) != 1) fail("run 2: mixing without mix flag");
         }
         if (run == 3 && p.state() != ProgressPayload.DONE) fail("run 3 (mixed, 30 shulkers) should fit, state=" + p.state());

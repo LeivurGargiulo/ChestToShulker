@@ -1,8 +1,11 @@
 package dev.leivur.chesttoshulker;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.leivur.chesttoshulker.group.GroupMode;
+import dev.leivur.chesttoshulker.data.ClientConfig;
+import dev.leivur.chesttoshulker.data.Lang;
 import dev.leivur.chesttoshulker.gui.OrganizeScreen;
+import dev.leivur.chesttoshulker.gui.ResultToast;
+import dev.leivur.chesttoshulker.mixin.AbstractContainerScreenAccessor;
 import dev.leivur.chesttoshulker.net.ProgressPayload;
 import dev.leivur.chesttoshulker.net.RequestPayload;
 import net.fabricmc.api.ClientModInitializer;
@@ -14,11 +17,15 @@ import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public class ChestToShulkerClient implements ClientModInitializer {
+    private static final int BUTTON_SIZE = 20;
+
     private static KeyMapping runKey;
     private static KeyMapping panelKey;
 
@@ -27,7 +34,7 @@ public class ChestToShulkerClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        ClientPrefs.load();
+        ClientConfig.load();
         KeyMapping.Category category =
                 KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ChestToShulker.MOD_ID, "main"));
         runKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.chesttoshulker.run",
@@ -45,24 +52,30 @@ public class ChestToShulkerClient implements ClientModInitializer {
             while (runKey.consumeClick()) sendRequest();
         });
 
-        // Button next to the inventory window.
+        // Button outside the inventory window, left side, aligned with its bottom edge.
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (!(screen instanceof InventoryScreen)) return;
-            int x = (scaledWidth - 176) / 2 + 176 + 4;
-            int y = (scaledHeight - 166) / 2 + 4;
-            Button button = Button.builder(Component.translatable("chesttoshulker.button"),
+            Button button = Button.builder(Component.literal("S"),
                             b -> client.setScreenAndShow(new OrganizeScreen(screen)))
-                    .bounds(x, y, 20, 20)
-                    .tooltip(net.minecraft.client.gui.components.Tooltip.create(
-                            Component.translatable("chesttoshulker.button.tooltip")))
+                    .bounds(0, 0, BUTTON_SIZE, BUTTON_SIZE)
+                    .tooltip(Tooltip.create(Lang.t("button.tooltip")))
                     .build();
+            place(button, screen);
             Screens.getWidgets(screen).add(button);
+            // The window slides sideways when the recipe book opens, so follow it every frame.
+            ScreenEvents.beforeExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> place(button, s));
         });
+    }
+
+    private static void place(Button button, Screen screen) {
+        AbstractContainerScreenAccessor window = (AbstractContainerScreenAccessor) screen;
+        button.setX(Math.max(2, window.chesttoshulker$leftPos() - BUTTON_SIZE - 2));
+        button.setY(window.chesttoshulker$topPos() + window.chesttoshulker$imageHeight() - BUTTON_SIZE);
     }
 
     public static void sendRequest() {
         if (!ClientPlayNetworking.canSend(RequestPayload.TYPE)) return;
-        ClientPrefs p = ClientPrefs.get();
+        ClientConfig p = ClientConfig.get();
         ClientPlayNetworking.send(new RequestPayload(p.mode.ordinal(), p.radius, p.mixOverflow,
                 trim(p.include), trim(p.exclude)));
     }
@@ -73,16 +86,14 @@ public class ChestToShulkerClient implements ClientModInitializer {
 
     private static void showProgress(Minecraft client, ProgressPayload p) {
         lastProgress = p;
-        String key = switch (p.state()) {
-            case ProgressPayload.SCANNING -> "chesttoshulker.scanning";
-            case ProgressPayload.MOVING -> "chesttoshulker.moving";
-            case ProgressPayload.DONE -> "chesttoshulker.done";
-            case ProgressPayload.CANCELLED -> "chesttoshulker.cancelled";
-            default -> "chesttoshulker.no_space";
-        };
+        boolean finished = p.state() >= ProgressPayload.DONE;
+        if (finished) {
+            ResultToast.show(client, p);
+            return;
+        }
         if (client.player != null) {
-            client.gui.hud.setOverlayMessage(
-                    Component.translatable(key, p.itemsMoved(), p.containersLeft(), p.leftover()), false);
+            String key = p.state() == ProgressPayload.SCANNING ? "progress.scanning" : "progress.moving";
+            client.gui.hud.setOverlayMessage(Lang.t(key, p.itemsMoved(), p.containersLeft()), false);
         }
     }
 }

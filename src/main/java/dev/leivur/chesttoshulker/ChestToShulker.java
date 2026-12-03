@@ -1,6 +1,6 @@
 package dev.leivur.chesttoshulker;
 
-import dev.leivur.chesttoshulker.config.ModConfig;
+import dev.leivur.chesttoshulker.data.ModConfig;
 import dev.leivur.chesttoshulker.filter.ItemMatcher;
 import dev.leivur.chesttoshulker.group.GroupMode;
 import dev.leivur.chesttoshulker.group.Grouper;

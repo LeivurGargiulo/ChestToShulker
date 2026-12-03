@@ -87,4 +87,17 @@ class BinPlannerTest {
         assertTrue(b.insert(new ItemStack(Items.STONE, 4)).isEmpty());
         assertFalse(b.isFull());
     }
+
+    @Test
+    void touchedAndDistinctItemsAreTracked() {
+        ShulkerBin b = bin(0, GroupMode.MIXED);
+        assertFalse(b.isTouched());
+        assertEquals(0, b.distinctItems());
+        b.insert(new ItemStack(Items.STONE, 5));
+        b.insert(new ItemStack(Items.DIRT, 5));
+        assertTrue(b.isTouched());
+        assertEquals(2, b.distinctItems());
+        b.writeBack();
+        assertTrue(b.isTouched()); // stays set after the write-back so the toast can count it
+    }
 }

@@ -1,6 +1,6 @@
 package dev.leivur.chesttoshulker.group;
 
-import dev.leivur.chesttoshulker.config.ModConfig;
+import dev.leivur.chesttoshulker.data.ModConfig;
 import dev.leivur.chesttoshulker.filter.ItemMatcher;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
