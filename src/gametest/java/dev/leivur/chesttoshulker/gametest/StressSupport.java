@@ -111,4 +111,38 @@ final class StressSupport {
         }
         return n;
     }
+
+    /** Counts every item that still exists: live chests, the player (incl. shulker contents), held-out stacks and dropped items. */
+    static Map<String, Long> countLive(ServerLevel level, List<BlockPos> chestPositions, ServerPlayer player,
+                                       List<ItemStack> external) {
+        Map<String, Long> m = new TreeMap<>();
+        for (BlockPos pos : chestPositions) {
+            if (level.getBlockEntity(pos) instanceof Container c) {
+                for (int i = 0; i < c.getContainerSize(); i++) add(m, c.getItem(i));
+            }
+        }
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) addDeep(m, player.getInventory().getItem(i));
+        for (ItemStack s : external) addDeep(m, s);
+        BlockPos c0 = player.blockPosition();
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(c0).inflate(30);
+        for (net.minecraft.world.entity.item.ItemEntity e
+                : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box)) {
+            ItemStack s = e.getItem();
+            if (s.is(Items.CHEST)) continue; // the broken chest blocks themselves
+            add(m, s);
+        }
+        return m;
+    }
+
+    private static void addDeep(Map<String, Long> m, ItemStack s) {
+        ItemContainerContents contents = s.get(DataComponents.CONTAINER);
+        if (contents != null) contents.nonEmptyItemCopyStream().forEach(inner -> add(m, inner));
+        else add(m, s);
+    }
+
+    static List<BlockPos> positions(List<Container> chests) {
+        List<BlockPos> out = new ArrayList<>();
+        for (Container c : chests) out.add(((BlockEntity) c).getBlockPos());
+        return out;
+    }
 }

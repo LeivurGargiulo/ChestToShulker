@@ -16,6 +16,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,7 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public class ServerStressTest implements ModInitializer {
     private static final long MAX_TICK_NANOS = 50_000_000L;
 
-    private enum Stage { WAIT, RUN_1, RUN_2, RUN_3, DONE }
+    private enum Stage { WAIT, RUN_1, RUN_2, RUN_3, RUN_4, DONE }
 
     private final List<String> log = new ArrayList<>();
     private Stage stage = Stage.WAIT;
@@ -45,6 +46,8 @@ public class ServerStressTest implements ModInitializer {
     private int jobTicks;
     private long startTick;
     private boolean failed;
+    private final List<ItemStack> external = new ArrayList<>();
+    private List<BlockPos> positions;
 
     @Override
     public void onInitialize() {
@@ -75,7 +78,8 @@ public class ServerStressTest implements ModInitializer {
                 }
                 case RUN_1 -> checkRun(server, dt, 1, Stage.RUN_2);
                 case RUN_2 -> checkRun(server, dt, 2, Stage.RUN_3);
-                case RUN_3 -> checkRun(server, dt, 3, Stage.DONE);
+                case RUN_3 -> checkRun(server, dt, 3, Stage.RUN_4);
+                case RUN_4 -> checkRun(server, dt, 4, Stage.DONE);
                 case DONE -> {}
             }
         } catch (Throwable t) {
@@ -94,6 +98,9 @@ public class ServerStressTest implements ModInitializer {
         maxJobTick = 0;
         jobTicks = 0;
         GroupMode mode = run == 3 ? GroupMode.MIXED : GroupMode.PER_ITEM;
+        external.clear();
+        positions = StressSupport.positions(chests);
+        if (run == 4) before = StressSupport.countLive((ServerLevel) player.level(), positions, player, external);
         boolean mix = false;
         log("run " + run + ": mode=" + mode + " shulkers=" + shulkers + " items=" + before.values().stream().mapToLong(l -> l).sum());
         ChestToShulker.startJob(player, new OrganizeJob.Options(mode, 12, mix, ItemMatcher.NONE, ItemMatcher.NONE),
@@ -110,12 +117,15 @@ public class ServerStressTest implements ModInitializer {
     private void checkRun(MinecraftServer server, long tickNanos, int run, Stage next) {
         jobTicks++;
         maxJobTick = Math.max(maxJobTick, tickNanos);
+        if (run == 4 && jobTicks == 7 && ChestToShulker.hasJob(player.getUUID())) interfere();
         if (ChestToShulker.hasJob(player.getUUID())) {
             if (jobTicks > 20 * 120) fail("job did not finish in 2 minutes");
             return;
         }
         ProgressPayload p = last.get();
-        Map<String, Long> after = StressSupport.count(chests, player);
+        Map<String, Long> after = run == 4
+                ? StressSupport.countLive((ServerLevel) player.level(), positions, player, external)
+                : StressSupport.count(chests, player);
         boolean conserved = before.equals(after);
         log("run " + run + ": state=" + (p == null ? "none" : p.state()) + " moved=" + (p == null ? 0 : p.itemsMoved())
                 + " leftover=" + (p == null ? 0 : p.leftover()) + " ticks=" + jobTicks
@@ -139,6 +149,9 @@ public class ServerStressTest implements ModInitializer {
         if (p != null && p.itemsMoved() > 0 && (p.chests() < 1 || p.shulkers() < 1)) fail("run " + run + ": counters empty");
         if (p != null && run <= 2 && p.mixed()) fail("run " + run + ": reported mixed in PER_ITEM mode");
         if (p != null && run == 3 && !p.mixed()) fail("run 3: should report mixed items");
+        if (run == 4) {
+            log("run 4 (player/world interfered mid-job) conservation=" + conserved);
+        }
         if (run == 1) {
             if (p.chests() < 300) fail("run 1: expected chests close to 432, got " + p.chests());
             if (p.state() != ProgressPayload.DONE) fail("run 1 should fit everything, state=" + p.state());
@@ -161,6 +174,43 @@ public class ServerStressTest implements ModInitializer {
         }
         stage = next;
         prepareRun(run + 1, run == 1 ? 2 : 30);
+    }
+
+    /** Things a player or the world can do while a job runs. None of them may lose or duplicate an item. */
+    private void interfere() {
+        ServerLevel level = (ServerLevel) player.level();
+        int broken = 0;
+        for (BlockPos pos : positions) {
+            if (broken >= 40) break;
+            if (level.getBlockEntity(pos) instanceof Container c && !c.isEmpty()) {
+                level.destroyBlock(pos, true); // drops its contents; the stale block entity must not be read again
+                broken++;
+            }
+        }
+        var inv = player.getInventory();
+        external.add(inv.removeItem(0, 1));           // player takes a shulker out of the inventory
+        ItemStack s1 = inv.getItem(1);                // player empties another shulker (e.g. via Easy Shulker Boxes)
+        if (s1.has(net.minecraft.core.component.DataComponents.CONTAINER)) {
+            ItemStack taken = s1.copy();
+            s1.remove(net.minecraft.core.component.DataComponents.CONTAINER);
+            external.add(taken);
+        }
+        ItemStack s2 = inv.getItem(2);                // player adds an item to a third shulker
+        if (dev.leivur.chesttoshulker.job.ShulkerBin.isShulker(s2)) {
+            java.util.List<ItemStack> items = new ArrayList<>(
+                    s2.getOrDefault(net.minecraft.core.component.DataComponents.CONTAINER,
+                            net.minecraft.world.item.component.ItemContainerContents.EMPTY).itemCopies().toList());
+            while (items.size() < 27) items.add(ItemStack.EMPTY);
+            int free = -1;
+            for (int i = 0; i < items.size() && free < 0; i++) if (items.get(i).isEmpty()) free = i;
+            if (free >= 0) { // never overwrite an existing stack: that would be the test destroying items
+                items.set(free, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 7));
+                s2.set(net.minecraft.core.component.DataComponents.CONTAINER,
+                        net.minecraft.world.item.component.ItemContainerContents.fromItems(items));
+                before.merge("minecraft:diamond", 7L, Long::sum);
+            }
+        }
+        log("interference: broke " + broken + " chests, removed 1 shulker, emptied 1, added 7 diamonds to 1");
     }
 
     private void fail(String msg) {

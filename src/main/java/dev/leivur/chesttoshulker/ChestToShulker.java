@@ -22,6 +22,7 @@ import java.util.UUID;
 
 public class ChestToShulker implements ModInitializer {
     public static final String MOD_ID = "chesttoshulker";
+    public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(MOD_ID);
     private static final Map<UUID, OrganizeJob> JOBS = new HashMap<>();
     private static final Map<UUID, Long> COOLDOWN = new HashMap<>();
 

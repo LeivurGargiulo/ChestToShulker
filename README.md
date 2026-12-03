@@ -48,6 +48,9 @@ Filter entries are separated by commas or spaces. Use item ids (`minecraft:diamo
   `blocks` or `misc`.
 - **mixed, compact**: fills shulkers one after another, ordered by item, with no separation.
 
+Only chests (also trapped), barrels and, if enabled, placed shulker boxes are touched. Furnaces, hoppers, brewing
+stands, crafters and chests with an unopened loot table are left alone.
+
 Stacks are merged into partial stacks first, so shulkers end up full (27/27) instead of full of half stacks.
 Shulker boxes themselves are never moved. Items stay in the chest if nothing fits, so nothing is ever lost.
 
@@ -77,6 +80,23 @@ The work is server side and never opens a chest GUI:
    touched shulkers are written back once and one inventory sync is sent.
 3. The job is cancelled if you die, leave the area or change dimension. Only one job per player runs at a time.
 
+## Item safety
+
+Items are never created or destroyed: a stack leaves a chest only in the same tick it is written into a shulker,
+and whatever does not fit stays in the chest. Because a run spans several ticks, the job also defends against
+things that happen in between:
+
+- Every tick the shulkers are re-read from your inventory, so items you took out of (or put into) a shulker with
+  Easy Shulker Boxes are respected, and a shulker you dropped or moved is simply no longer used.
+- A chest that was broken or unloaded after the scan is never read again (its old item list would duplicate the
+  items it just dropped).
+- Stacks of more than one shulker (they would share one contents list) are ignored.
+- If anything throws, the job stops; the state is consistent at every tick boundary.
+
+`runServerTest` run 4 breaks 40 chests, takes one shulker out of the inventory, empties another and adds items to a
+third **while a job is running**, then checks that every item is still accounted for. Disabling the two guards
+above makes that test fail.
+
 ## Build and test
 
 ```
@@ -89,7 +109,7 @@ The work is server side and never opens a chest GUI:
 of shulkers is handled, and that no tick goes over 50 ms. Screenshots from the client test land in
 `build/run/clientGameTest/screenshots`.
 
-Last local run: 432 chests, 27,727 items moved in 17 ticks, worst tick 6.7 ms, 0 items lost.
+Last local run: 432 chests, 27,727 items moved in 17 ticks, worst tick 8 ms, 0 items lost, plus the interference run.
 
 ## License
 

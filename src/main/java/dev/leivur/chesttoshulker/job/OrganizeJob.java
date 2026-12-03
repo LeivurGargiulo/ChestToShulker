@@ -1,5 +1,6 @@
 package dev.leivur.chesttoshulker.job;
 
+import dev.leivur.chesttoshulker.ChestToShulker;
 import dev.leivur.chesttoshulker.data.ModConfig;
 import dev.leivur.chesttoshulker.group.GroupMode;
 import dev.leivur.chesttoshulker.group.Grouper;
@@ -9,10 +10,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 
 import java.util.ArrayList;
@@ -29,7 +33,9 @@ import java.util.function.Consumer;
 public final class OrganizeJob {
     private enum Phase { SCAN, MOVE, FINISHED }
 
-    private record Ref(Container container, int slot, String sortKey) {}
+    private record Source(BlockEntity entity, Container container) {}
+
+    private record Ref(Source source, int slot, String sortKey) {}
 
     /** Player-chosen limits for one run. Matchers are never null. */
     public record Options(GroupMode mode, int radius, boolean mixOverflow, ItemMatcher include, ItemMatcher exclude) {}
@@ -50,7 +56,7 @@ public final class OrganizeJob {
     private Phase phase = Phase.SCAN;
     private int scanCursor;
     private final int side;
-    private final List<Container> sources = new ArrayList<>();
+    private final List<Source> sources = new ArrayList<>();
     private List<Ref> refs;
     private int refCursor;
     private List<ShulkerBin> bins;
@@ -93,8 +99,15 @@ public final class OrganizeJob {
             cancel();
             return;
         }
-        if (phase == Phase.SCAN) scanStep();
-        if (phase == Phase.MOVE) moveStep();
+        try {
+            if (phase == Phase.SCAN) scanStep();
+            if (phase == Phase.MOVE) moveStep();
+        } catch (RuntimeException e) {
+            // Every move is applied to chest and shulker inside one tick, so stopping here never leaves items half moved.
+            ChestToShulker.LOGGER.error("ChestToShulker job failed, stopping it", e);
+            phase = Phase.FINISHED;
+            report(ProgressPayload.CANCELLED);
+        }
     }
 
     private void scanStep() {
@@ -109,7 +122,7 @@ public final class OrganizeJob {
             pos.set(center.getX() + x, center.getY() + y, center.getZ() + z);
             if (!level.hasChunkAt(pos)) continue;
             BlockEntity be = level.getBlockEntity(pos);
-            if (be instanceof Container c && acceptSource(be, pos)) sources.add(c);
+            if (be instanceof Container c && acceptSource(be, pos)) sources.add(new Source(be, c));
         }
         if (scanCursor >= total) {
             startMove();
@@ -118,8 +131,17 @@ public final class OrganizeJob {
         }
     }
 
+    /**
+     * Only plain storage is touched: chests (also trapped), barrels and, if enabled, placed shulker boxes. Furnaces,
+     * hoppers, brewing stands, crafters and the like are left alone, as are chests with an unopened loot table.
+     */
     private boolean acceptSource(BlockEntity be, BlockPos pos) {
-        if (be instanceof ShulkerBoxBlockEntity) return cfg.includePlacedShulkers;
+        if (be instanceof ShulkerBoxBlockEntity) {
+            if (!cfg.includePlacedShulkers) return false;
+        } else if (!(be instanceof ChestBlockEntity) && !(be instanceof BarrelBlockEntity)) {
+            return false;
+        }
+        if (be instanceof RandomizableContainer r && r.getLootTable() != null) return false;
         if (be instanceof BaseContainerBlockEntity b && !b.canOpen(player)) return false;
         if (level.getBlockState(pos).getBlock() instanceof ChestBlock && ChestBlock.isChestBlockedAt(level, pos)) {
             return false;
@@ -132,15 +154,16 @@ public final class OrganizeJob {
         var inv = player.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
-            if (!s.isEmpty() && isShulker(s)) bins.add(new ShulkerBin(i, s, mode));
+            if (ShulkerBin.isShulker(s)) bins.add(new ShulkerBin(i, s, mode));
         }
         planner = new BinPlanner(bins, mode, mixOverflow);
         refs = new ArrayList<>();
-        for (Container c : sources) {
+        for (Source src : sources) {
+            Container c = src.container();
             for (int slot = 0; slot < c.getContainerSize(); slot++) {
                 ItemStack s = c.getItem(slot);
                 if (s.isEmpty() || !movable(s)) continue;
-                refs.add(new Ref(c, slot, Grouper.key(s, mode) + "|" + Grouper.itemId(s)));
+                refs.add(new Ref(src, slot, Grouper.key(s, mode) + "|" + Grouper.itemId(s)));
             }
         }
         refs.sort(Comparator.comparing(Ref::sortKey));
@@ -150,34 +173,36 @@ public final class OrganizeJob {
         }
     }
 
-    private static boolean isShulker(ItemStack s) {
-        return s.getItem() instanceof net.minecraft.world.item.BlockItem bi
-                && bi.getBlock() instanceof net.minecraft.world.level.block.ShulkerBoxBlock;
-    }
-
     private boolean movable(ItemStack s) {
-        if (isShulker(s)) return false;
+        if (ShulkerBin.isShulker(s) || !s.getItem().canFitInsideContainerItems()) return false;
         if (serverBlack.matches(s) || exclude.matches(s)) return false;
         if (!serverWhite.isEmpty() && !serverWhite.matches(s)) return false;
         return include.isEmpty() || include.matches(s);
     }
 
     private void moveStep() {
+        // Re-read every shulker: the player may have changed, moved or dropped them since the last tick.
+        for (ShulkerBin b : bins) b.refresh(player.getInventory());
         long deadline = System.nanoTime() + cfg.maxMicrosPerTick * 1000L;
         int stacks = 0;
         while (refCursor < refs.size() && stacks < cfg.maxStacksPerTick && System.nanoTime() < deadline) {
             Ref r = refs.get(refCursor++);
-            ItemStack s = r.container().getItem(r.slot());
-            if (s.isEmpty()) continue;
+            Source src = r.source();
+            // A chest broken or unloaded since the scan keeps its old item list in memory (its items were already
+            // dropped), so it must never be read again.
+            if (src.entity().isRemoved() || level.getBlockEntity(src.entity().getBlockPos()) != src.entity()) continue;
+            Container chest = src.container();
+            ItemStack s = chest.getItem(r.slot());
+            if (s.isEmpty() || !movable(s)) continue;
             stacks++;
             int before = s.getCount();
             ItemStack rest = planner.place(s);
             int done = before - rest.getCount();
             if (done > 0) {
                 moved += done;
-                r.container().setItem(r.slot(), rest.isEmpty() ? ItemStack.EMPTY : rest);
-                r.container().setChanged();
-                usedChests.add(r.container());
+                chest.setItem(r.slot(), rest.isEmpty() ? ItemStack.EMPTY : rest);
+                chest.setChanged();
+                usedChests.add(chest);
             }
             leftover += rest.getCount();
         }
