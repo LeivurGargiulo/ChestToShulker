@@ -4,7 +4,7 @@ import dev.leivur.chesttoshulker.config.ModConfig;
 import dev.leivur.chesttoshulker.group.GroupMode;
 import dev.leivur.chesttoshulker.group.Grouper;
 import dev.leivur.chesttoshulker.net.ProgressPayload;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import dev.leivur.chesttoshulker.filter.ItemMatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * One player's organize run. Phases: SCAN (incremental) -> MOVE (time-budgeted batches).
@@ -28,7 +29,15 @@ public final class OrganizeJob {
 
     private record Ref(Container container, int slot, String sortKey) {}
 
+    /** Player-chosen limits for one run. Matchers are never null. */
+    public record Options(GroupMode mode, int radius, boolean mixOverflow, ItemMatcher include, ItemMatcher exclude) {}
+
     private final ServerPlayer player;
+    private final Consumer<ProgressPayload> reporter;
+    private final ItemMatcher serverBlack;
+    private final ItemMatcher serverWhite;
+    private final ItemMatcher include;
+    private final ItemMatcher exclude;
     private final ServerLevel level;
     private final GroupMode mode;
     private final boolean mixOverflow;
@@ -48,13 +57,18 @@ public final class OrganizeJob {
     private int leftover;
     private int lastReport;
 
-    public OrganizeJob(ServerPlayer player, GroupMode mode, int radius, boolean mixOverflow) {
+    public OrganizeJob(ServerPlayer player, Options o, Consumer<ProgressPayload> reporter) {
         this.player = player;
+        this.reporter = reporter;
         this.level = player.level();
-        this.mode = mode;
-        this.mixOverflow = mixOverflow;
+        this.mode = o.mode();
+        this.mixOverflow = o.mixOverflow();
+        this.include = o.include();
+        this.exclude = o.exclude();
+        this.serverBlack = ItemMatcher.parse(cfg.blacklist);
+        this.serverWhite = ItemMatcher.parse(cfg.whitelist);
         this.center = player.blockPosition();
-        this.radius = Math.max(1, Math.min(radius, cfg.maxRadius));
+        this.radius = Math.max(1, Math.min(o.radius(), cfg.maxRadius));
         this.side = this.radius * 2 + 1;
     }
 
@@ -140,7 +154,9 @@ public final class OrganizeJob {
 
     private boolean movable(ItemStack s) {
         if (isShulker(s)) return false;
-        return !cfg.itemBlacklist.contains(Grouper.itemId(s));
+        if (serverBlack.matches(s) || exclude.matches(s)) return false;
+        if (!serverWhite.isEmpty() && !serverWhite.matches(s)) return false;
+        return include.isEmpty() || include.matches(s);
     }
 
     private void moveStep() {
@@ -196,8 +212,6 @@ public final class OrganizeJob {
     private void report(int state) {
         lastReport = (int) level.getGameTime();
         int left = refs == null ? sources.size() : refs.size() - refCursor;
-        if (ServerPlayNetworking.canSend(player, ProgressPayload.TYPE)) {
-            ServerPlayNetworking.send(player, new ProgressPayload(state, moved, Math.max(0, left), leftover));
-        }
+        reporter.accept(new ProgressPayload(state, moved, Math.max(0, left), leftover));
     }
 }

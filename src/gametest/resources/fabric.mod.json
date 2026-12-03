@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "chesttoshulker-gametest",
+  "version": "1.0.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.leivur.chesttoshulker.gametest.ServerStressTest"],
+    "fabric-client-gametest": ["dev.leivur.chesttoshulker.gametest.PanelGameTest"]
+  },
+  "depends": {"chesttoshulker": "*"}
+}

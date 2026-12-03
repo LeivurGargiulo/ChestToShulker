@@ -1,0 +1,88 @@
+# ChestToShulker
+
+Fabric mod for Minecraft **26.3** (Java 25). Empties the chests around you into the shulker boxes in your
+inventory, sorted and compact, without lagging the server.
+
+Typical use: you stand in a room full of chests with stone, dirt, grass and more. One click, and you end up with
+a shulker of only stone, a shulker of only dirt, a shulker of only grass, and so on.
+
+It is meant to be used next to [Easy Shulker Boxes](https://github.com/Fuzss/easy-shulker-boxes) (client and
+server), which lets you take items out of shulkers straight from the inventory. It is not a hard dependency.
+
+## Install
+
+Needs Fabric Loader 0.19.3+, Fabric API, Java 25. The mod must be on **both** the client and the server: the server
+does the moving, the client only sends a request and shows progress. In singleplayer it just works.
+
+## Use
+
+- **Inventory button** (`S`, next to the inventory window) opens the panel.
+- **Keys** (rebindable): `G` runs with your saved settings, `H` opens the panel.
+
+Panel options (saved in `config/chesttoshulker-client.json`):
+
+| Option | What it does |
+| --- | --- |
+| Mode | `one item per shulker`, `by category`, or `mixed, compact` |
+| Radius | Search radius in blocks (the server caps it) |
+| Spill leftovers | When no shulker is left for a group, put the rest into any shulker with room (mixes) |
+| Only these items | Move only matching items. Empty means everything |
+| Never move these | Items that stay in the chests |
+
+Filter entries are separated by commas or spaces. Use item ids (`minecraft:diamond`) or item tags
+(`#minecraft:logs`).
+
+### Modes
+
+- **one item per shulker**: one shulker per item type. A shulker already holding only that item is filled first,
+  then empty ones. Never mixes unless "spill leftovers" is on.
+- **by category**: one shulker per category (see config). Items that match no rule fall back to `food`, `gear`,
+  `blocks` or `misc`.
+- **mixed, compact**: fills shulkers one after another, ordered by item, with no separation.
+
+Stacks are merged into partial stacks first, so shulkers end up full (27/27) instead of full of half stacks.
+Shulker boxes themselves are never moved. Items stay in the chest if nothing fits, so nothing is ever lost.
+
+## Server config (`config/chesttoshulker.json`)
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `maxRadius` | 12 | Highest radius a client may ask for (max 48) |
+| `scanBlocksPerTick` | 4096 | Block positions inspected per tick while scanning |
+| `maxStacksPerTick` | 64 | Stacks moved per tick |
+| `maxMicrosPerTick` | 1500 | Soft time budget per tick for moving items |
+| `cooldownTicks` | 40 | Wait between runs per player |
+| `includePlacedShulkers` | false | Also empty placed shulker boxes |
+| `blacklist` / `whitelist` | `[]` | Server-wide filter (ids or `#tags`). A non-empty whitelist limits moves to matches |
+| `categories` | see below | Rules for the category mode, first match wins |
+
+Categories are a list of `{ "name": "...", "entries": ["minecraft:stone", "#minecraft:logs"] }`. Defaults:
+`ores`, `wood`, `stone`, `dirt`, `gear`, `food`, `plants`. Edit the file and restart to change them.
+
+## How it stays light
+
+The work is server side and never opens a chest GUI:
+
+1. **Scan**: the cube around you is read in slices (`scanBlocksPerTick`), only in loaded chunks. Locked chests,
+   chests blocked from above, chests opened by others, loot chests and spots you may not interact with are skipped.
+2. **Move**: stacks are moved in batches. Each tick stops at `maxStacksPerTick` or `maxMicrosPerTick`, then the
+   touched shulkers are written back once and one inventory sync is sent.
+3. The job is cancelled if you die, leave the area or change dimension. Only one job per player runs at a time.
+
+## Build and test
+
+```
+./gradlew build            # jar in build/libs, runs the JUnit tests
+./gradlew runServerTest    # headless dedicated server + Easy Shulker Boxes, 432 chests / ~27.7k items
+./gradlew runClientGameTest# windowed client: inventory button, panel, Start, verifies the result
+```
+
+`runServerTest` checks that no item is lost or duplicated, that per-item shulkers are never mixed, that running out
+of shulkers is handled, and that no tick goes over 50 ms. Screenshots from the client test land in
+`build/run/clientGameTest/screenshots`.
+
+Last local run: 432 chests, 27,727 items moved in 17 ticks, worst tick 7.6 ms, 0 items lost.
+
+## License
+
+MIT

@@ -1,7 +1,9 @@
 package dev.leivur.chesttoshulker;
 
 import dev.leivur.chesttoshulker.config.ModConfig;
+import dev.leivur.chesttoshulker.filter.ItemMatcher;
 import dev.leivur.chesttoshulker.group.GroupMode;
+import dev.leivur.chesttoshulker.group.Grouper;
 import dev.leivur.chesttoshulker.job.OrganizeJob;
 import dev.leivur.chesttoshulker.net.CancelPayload;
 import dev.leivur.chesttoshulker.net.ProgressPayload;
@@ -26,6 +28,7 @@ public class ChestToShulker implements ModInitializer {
     @Override
     public void onInitialize() {
         ModConfig.load();
+        Grouper.reload(ModConfig.get());
         PayloadTypeRegistry.serverboundPlay().register(RequestPayload.TYPE, RequestPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(CancelPayload.TYPE, CancelPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ProgressPayload.TYPE, ProgressPayload.CODEC);
@@ -52,7 +55,19 @@ public class ChestToShulker implements ModInitializer {
         });
     }
 
-    private static void start(ServerPlayer player, RequestPayload req) {
+    /** True while the player has a running job (used by tests). */
+    public static boolean hasJob(UUID id) {
+        return JOBS.containsKey(id);
+    }
+
+    /** Starts a job without cooldown or networking; progress goes to {@code reporter}. */
+    public static void startJob(ServerPlayer player, OrganizeJob.Options options,
+                                java.util.function.Consumer<ProgressPayload> reporter) {
+        if (JOBS.containsKey(player.getUUID())) return;
+        JOBS.put(player.getUUID(), new OrganizeJob(player, options, reporter));
+    }
+
+    static void start(ServerPlayer player, RequestPayload req) {
         UUID id = player.getUUID();
         if (JOBS.containsKey(id)) return;
         long now = player.level().getGameTime();
@@ -62,6 +77,10 @@ public class ChestToShulker implements ModInitializer {
             return;
         }
         COOLDOWN.put(id, now + ModConfig.get().cooldownTicks);
-        JOBS.put(id, new OrganizeJob(player, GroupMode.byOrdinal(req.mode()), req.radius(), req.mixOverflow()));
+        var options = new OrganizeJob.Options(GroupMode.byOrdinal(req.mode()), req.radius(), req.mixOverflow(),
+                ItemMatcher.parseString(req.include()), ItemMatcher.parseString(req.exclude()));
+        startJob(player, options, p -> {
+            if (ServerPlayNetworking.canSend(player, ProgressPayload.TYPE)) ServerPlayNetworking.send(player, p);
+        });
     }
 }
