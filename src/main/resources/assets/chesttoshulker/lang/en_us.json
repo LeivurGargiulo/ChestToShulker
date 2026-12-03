@@ -1,0 +1,14 @@
+{
+  "key.categories.chesttoshulker": "ChestToShulker",
+  "key.chesttoshulker.run": "Move nearby chests into shulkers",
+  "key.chesttoshulker.mode": "Cycle grouping mode",
+  "chesttoshulker.mode.per_item": "Mode: one item per shulker",
+  "chesttoshulker.mode.by_category": "Mode: by category",
+  "chesttoshulker.mode.mixed": "Mode: mixed, compact",
+  "chesttoshulker.cooldown": "Wait a moment before running again",
+  "chesttoshulker.scanning": "Scanning chests...",
+  "chesttoshulker.moving": "Moved %1$s items, %2$s stacks left",
+  "chesttoshulker.done": "Done: %1$s items moved",
+  "chesttoshulker.cancelled": "Cancelled: %1$s items moved",
+  "chesttoshulker.no_space": "Moved %1$s items; %3$s did not fit (no shulker space)"
+}

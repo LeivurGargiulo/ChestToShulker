@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "chesttoshulker",
+  "version": "${version}",
+  "name": "ChestToShulker",
+  "description": "Move the contents of nearby chests into the shulker boxes in your inventory, sorted and compact, in server-side time-budgeted batches.",
+  "authors": ["Leivur Gargiulo"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.leivur.chesttoshulker.ChestToShulker"],
+    "client": ["dev.leivur.chesttoshulker.ChestToShulkerClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.3-",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": { "easyshulkerboxes": "*" }
+}

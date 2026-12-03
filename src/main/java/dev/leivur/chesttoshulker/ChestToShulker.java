@@ -1,0 +1,67 @@
+package dev.leivur.chesttoshulker;
+
+import dev.leivur.chesttoshulker.config.ModConfig;
+import dev.leivur.chesttoshulker.group.GroupMode;
+import dev.leivur.chesttoshulker.job.OrganizeJob;
+import dev.leivur.chesttoshulker.net.CancelPayload;
+import dev.leivur.chesttoshulker.net.ProgressPayload;
+import dev.leivur.chesttoshulker.net.RequestPayload;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+public class ChestToShulker implements ModInitializer {
+    public static final String MOD_ID = "chesttoshulker";
+    private static final Map<UUID, OrganizeJob> JOBS = new HashMap<>();
+    private static final Map<UUID, Long> COOLDOWN = new HashMap<>();
+
+    @Override
+    public void onInitialize() {
+        ModConfig.load();
+        PayloadTypeRegistry.serverboundPlay().register(RequestPayload.TYPE, RequestPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(CancelPayload.TYPE, CancelPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ProgressPayload.TYPE, ProgressPayload.CODEC);
+
+        ServerPlayNetworking.registerGlobalReceiver(RequestPayload.TYPE, (payload, context) ->
+                context.server().execute(() -> start(context.player(), payload)));
+        ServerPlayNetworking.registerGlobalReceiver(CancelPayload.TYPE, (payload, context) ->
+                context.server().execute(() -> {
+                    OrganizeJob job = JOBS.remove(context.player().getUUID());
+                    if (job != null) job.cancel();
+                }));
+
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (JOBS.isEmpty()) return;
+            JOBS.values().removeIf(job -> {
+                job.tick();
+                return job.isFinished();
+            });
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            OrganizeJob job = JOBS.remove(handler.getPlayer().getUUID());
+            if (job != null) job.cancel();
+            COOLDOWN.remove(handler.getPlayer().getUUID());
+        });
+    }
+
+    private static void start(ServerPlayer player, RequestPayload req) {
+        UUID id = player.getUUID();
+        if (JOBS.containsKey(id)) return;
+        long now = player.level().getGameTime();
+        Long until = COOLDOWN.get(id);
+        if (until != null && now < until) {
+            player.sendSystemMessage(Component.translatable("chesttoshulker.cooldown"), true);
+            return;
+        }
+        COOLDOWN.put(id, now + ModConfig.get().cooldownTicks);
+        JOBS.put(id, new OrganizeJob(player, GroupMode.byOrdinal(req.mode()), req.radius(), req.mixOverflow()));
+    }
+}

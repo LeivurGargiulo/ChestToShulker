@@ -1,0 +1,44 @@
+package dev.leivur.chesttoshulker.job;
+
+import dev.leivur.chesttoshulker.group.GroupMode;
+import dev.leivur.chesttoshulker.group.Grouper;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.List;
+
+/** Decides which shulker a stack goes into. Pure logic over bins, no world access. */
+public final class BinPlanner {
+    private final List<ShulkerBin> bins;
+    private final GroupMode mode;
+    private final boolean mixOverflow;
+
+    public BinPlanner(List<ShulkerBin> bins, GroupMode mode, boolean mixOverflow) {
+        this.bins = bins;
+        this.mode = mode;
+        this.mixOverflow = mixOverflow;
+    }
+
+    /** Places the stack; returns the remainder that did not fit anywhere. */
+    public ItemStack place(ItemStack stack) {
+        String key = Grouper.key(stack, mode);
+        ItemStack rest = stack;
+        // 1) bins already dedicated to this group (non-empty first -> compact)
+        for (ShulkerBin b : bins) {
+            if (rest.isEmpty()) return rest;
+            if (!b.isEmptyBin() && b.accepts(key) && b.hasRoomFor(rest)) rest = b.insert(rest);
+        }
+        // 2) empty bins
+        for (ShulkerBin b : bins) {
+            if (rest.isEmpty()) return rest;
+            if (b.isEmptyBin()) rest = b.insert(rest);
+        }
+        // 3) optionally spill into any bin with room
+        if (mixOverflow) {
+            for (ShulkerBin b : bins) {
+                if (rest.isEmpty()) return rest;
+                if (b.hasRoomFor(rest)) rest = b.insert(rest);
+            }
+        }
+        return rest;
+    }
+}

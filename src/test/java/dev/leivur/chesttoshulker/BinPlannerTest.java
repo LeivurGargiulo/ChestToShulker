@@ -1,0 +1,90 @@
+package dev.leivur.chesttoshulker;
+
+import dev.leivur.chesttoshulker.group.GroupMode;
+import dev.leivur.chesttoshulker.job.BinPlanner;
+import dev.leivur.chesttoshulker.job.ShulkerBin;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class BinPlannerTest {
+    @BeforeAll
+    static void boot() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        // Item components are normally bound at datapack load; give every item a plain stack size for unit tests.
+        DataComponentMap plain = DataComponentMap.builder().set(DataComponents.MAX_STACK_SIZE, 64).build();
+        BuiltInRegistries.ITEM.listElements().forEach(h -> {
+            if (!h.areComponentsBound()) h.bindComponents(plain);
+        });
+    }
+
+    private static ShulkerBin bin(int slot, GroupMode mode) {
+        return new ShulkerBin(slot, new ItemStack(Items.SHULKER_BOX), mode);
+    }
+
+    @Test
+    void perItemSeparatesAndConserves() {
+        List<ShulkerBin> bins = List.of(bin(0, GroupMode.PER_ITEM), bin(1, GroupMode.PER_ITEM), bin(2, GroupMode.PER_ITEM));
+        BinPlanner p = new BinPlanner(bins, GroupMode.PER_ITEM, false);
+        assertTrue(p.place(new ItemStack(Items.STONE, 64)).isEmpty());
+        assertTrue(p.place(new ItemStack(Items.DIRT, 64)).isEmpty());
+        assertTrue(p.place(new ItemStack(Items.STONE, 64)).isEmpty());
+        // stone shulker is shared, dirt is in another one
+        assertTrue(bins.get(0).accepts("minecraft:stone"));
+        assertFalse(bins.get(0).accepts("minecraft:dirt"));
+        assertTrue(bins.get(1).accepts("minecraft:dirt"));
+        assertTrue(bins.get(2).isEmptyBin());
+    }
+
+    @Test
+    void fullShulkerOverflowsToNext() {
+        List<ShulkerBin> bins = List.of(bin(0, GroupMode.PER_ITEM), bin(1, GroupMode.PER_ITEM));
+        BinPlanner p = new BinPlanner(bins, GroupMode.PER_ITEM, false);
+        int leftover = 0;
+        for (int i = 0; i < 30; i++) leftover += p.place(new ItemStack(Items.STONE, 64)).getCount();
+        assertEquals(0, leftover);
+        assertTrue(bins.get(0).isFull());
+        assertFalse(bins.get(1).isEmptyBin());
+    }
+
+    @Test
+    void noRoomReturnsRemainderWithoutMixing() {
+        List<ShulkerBin> bins = List.of(bin(0, GroupMode.PER_ITEM));
+        BinPlanner p = new BinPlanner(bins, GroupMode.PER_ITEM, false);
+        p.place(new ItemStack(Items.STONE, 64));
+        assertEquals(64, p.place(new ItemStack(Items.DIRT, 64)).getCount());
+        // with mix overflow it fits
+        BinPlanner mix = new BinPlanner(bins, GroupMode.PER_ITEM, true);
+        assertTrue(mix.place(new ItemStack(Items.DIRT, 64)).isEmpty());
+    }
+
+    @Test
+    void mixedFillsCompactly() {
+        List<ShulkerBin> bins = List.of(bin(0, GroupMode.MIXED), bin(1, GroupMode.MIXED));
+        BinPlanner p = new BinPlanner(bins, GroupMode.MIXED, false);
+        p.place(new ItemStack(Items.STONE, 10));
+        p.place(new ItemStack(Items.DIRT, 10));
+        assertFalse(bins.get(0).isEmptyBin());
+        assertTrue(bins.get(1).isEmptyBin());
+    }
+
+    @Test
+    void partialStacksMerge() {
+        ShulkerBin b = bin(0, GroupMode.PER_ITEM);
+        b.insert(new ItemStack(Items.STONE, 30));
+        b.insert(new ItemStack(Items.STONE, 30));
+        assertTrue(b.insert(new ItemStack(Items.STONE, 4)).isEmpty());
+        assertFalse(b.isFull());
+    }
+}
