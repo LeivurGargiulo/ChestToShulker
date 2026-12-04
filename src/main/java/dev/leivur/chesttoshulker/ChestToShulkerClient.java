@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.leivur.chesttoshulker.data.ClientConfig;
 import dev.leivur.chesttoshulker.data.Lang;
 import dev.leivur.chesttoshulker.gui.OrganizeScreen;
+import dev.leivur.chesttoshulker.gui.ResultText;
 import dev.leivur.chesttoshulker.gui.ResultToast;
 import dev.leivur.chesttoshulker.mixin.AbstractContainerScreenAccessor;
 import dev.leivur.chesttoshulker.net.ProgressPayload;
@@ -98,7 +99,12 @@ public class ChestToShulkerClient implements ClientModInitializer {
         lastProgress = p;
         boolean finished = p.state() >= ProgressPayload.DONE;
         if (finished) {
-            ResultToast.show(client, p);
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("leivurui")) {
+                ResultToast.show(client, p);
+            } else if (client.player != null && ClientConfig.get().showToast) {
+                // no LeivurUI: no toast, say it in the action bar instead
+                client.gui.hud.setOverlayMessage(Component.literal(ResultText.message(p).replace('\n', ' ')), false);
+            }
             return;
         }
         if (client.player != null && ClientConfig.get().showToast) {
