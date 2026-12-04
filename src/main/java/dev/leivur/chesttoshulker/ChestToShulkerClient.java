@@ -47,7 +47,7 @@ public class ChestToShulkerClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (panelKey.consumeClick()) {
-                if (client.player != null) client.setScreenAndShow(new OrganizeScreen(client.gui.screen()));
+                if (client.player != null) openPanel(client);
             }
             while (runKey.consumeClick()) sendRequest();
         });
@@ -83,6 +83,15 @@ public class ChestToShulkerClient implements ClientModInitializer {
 
     private static String trim(String s) {
         return s.length() > 500 ? s.substring(0, 500) : s;
+    }
+
+    /** The panel needs LeivurUI; without it say so instead of crashing. */
+    private static void openPanel(Minecraft client) {
+        if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("leivurui")) {
+            client.player.sendOverlayMessage(Component.literal("ChestToShulker: install LeivurUI to open the panel."));
+            return;
+        }
+        client.setScreenAndShow(new OrganizeScreen(client.gui.screen()));
     }
 
     private static void showProgress(Minecraft client, ProgressPayload p) {

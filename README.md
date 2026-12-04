@@ -13,6 +13,8 @@ a shulker of only stone, a shulker of only dirt, a shulker of only grass, and so
 It is meant to be used next to [Easy Shulker Boxes](https://github.com/Fuzss/easy-shulker-boxes) (client and
 server), which lets you take items out of shulkers straight from the inventory. It is not a hard dependency.
 
+**Recommends [LeivurUI](https://github.com/LeivurGargiulo/LeivurUI)** (shared GUI library) on the client: the panel and options screens need it. Servers do not need it. To build from source, put `leivurui-<version>+26.3.jar` (built from the LeivurUI repo) in `libs/`.
+
 ## Install
 
 Needs Fabric Loader 0.19.3+, Fabric API, Java 25. The mod must be on **both** the client and the server: the server

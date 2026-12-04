@@ -5,12 +5,16 @@ import dev.leivur.chesttoshulker.data.ClientConfig;
 import dev.leivur.chesttoshulker.data.Lang;
 import dev.leivur.chesttoshulker.filter.FilterCheck;
 import dev.leivur.chesttoshulker.group.GroupMode;
-import dev.leivur.chesttoshulker.gui.widgets.ConfigSlider;
-import dev.leivur.chesttoshulker.gui.widgets.Dropdown;
-import dev.leivur.chesttoshulker.gui.widgets.Widgets;
 import dev.leivur.chesttoshulker.net.CancelPayload;
 import dev.leivur.chesttoshulker.net.ProgressPayload;
 import dev.leivur.chesttoshulker.net.RequestPayload;
+import dev.leivur.ui.layout.UiLayout;
+import dev.leivur.ui.logic.SliderMapping;
+import dev.leivur.ui.screen.LeivurScreen;
+import dev.leivur.ui.theme.Palette;
+import dev.leivur.ui.widget.Dropdown;
+import dev.leivur.ui.widget.Slider;
+import dev.leivur.ui.widget.Widgets;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -28,12 +32,9 @@ import java.util.List;
  * Panel opened from the inventory button: mode, radius, spill, item filters, start and stop. Filters are checked as you
  * type, and the status line shows the problem, the live progress, or that it is ready.
  */
-public class OrganizeScreen extends Screen {
-    private static final int TITLE_H = 14;
+public class OrganizeScreen extends LeivurScreen {
     private static final int LABEL_H = 11;
 
-    private final Screen parent;
-    private UiLayout layout;
     private EditBox includeBox;
     private EditBox excludeBox;
     private Button startButton;
@@ -42,7 +43,6 @@ public class OrganizeScreen extends Screen {
     private List<FilterCheck.Problem> excludeProblems = List.of();
 
     // y positions computed in init() so rendering and widgets always agree
-    private int top;
     private int whatLabelY;
     private int filtersLabelY;
     private int includeLabelY;
@@ -50,21 +50,20 @@ public class OrganizeScreen extends Screen {
     private int statusY;
 
     public OrganizeScreen(Screen parent) {
-        super(Lang.t("panel.title"));
-        this.parent = parent;
+        super(Lang.t("panel.title"), parent);
     }
 
     @Override
     protected void init() {
         ClientConfig c = ClientConfig.get();
-        layout = new UiLayout(this.width, this.height);
+        UiLayout layout = layout();
+        int row = layout.row();
         int left = layout.left();
         int right = layout.rightX();
         int half = layout.halfWidth();
         int full = layout.width();
 
-        top = layout.top(250);
-        int y = top + TITLE_H;
+        int y = TITLE_Y + font.lineHeight + 10;
         whatLabelY = y;
         y += LABEL_H;
 
@@ -77,19 +76,19 @@ public class OrganizeScreen extends Screen {
         mode.setTooltip(Tooltip.create(Lang.t("panel.mode_tip")));
         this.addRenderableWidget(mode);
 
-        ConfigSlider radius = new ConfigSlider(right, y, half, Lang.s("panel.radius"), 1, c.radius,
-                t -> 1 + t * 47, v -> (v - 1) / 47, v -> Lang.s("panel.blocks", (int) v), v -> c.radius = (int) v);
+        Slider radius = new Slider(right, y, half, Lang.t("panel.radius"), SliderMapping.linear(1, 48, 1), c.radius,
+                v -> Lang.t("panel.blocks", (int) v), v -> c.radius = (int) v);
         radius.setTooltip(Tooltip.create(Lang.t("panel.radius_tip")));
         this.addRenderableWidget(radius);
-        y += UiLayout.ROW;
+        y += row;
 
-        this.addRenderableWidget(Widgets.toggle(left, y, half, "panel.spill", "panel.spill_tip",
+        this.addRenderableWidget(Widgets.toggle(left, y, half, Lang.t("panel.spill"), Lang.t("panel.spill_tip"),
                 () -> c.mixOverflow, v -> c.mixOverflow = v));
         this.addRenderableWidget(Widgets.plain(right, y, half, Lang.t("panel.options"), Lang.t("panel.options_tip"), b -> {
             saveText();
-            this.minecraft.setScreenAndShow(new OptionsScreen(this));
+            this.minecraft.setScreenAndShow(OptionsScreen.create(this));
         }));
-        y += UiLayout.ROW + 4;
+        y += row + 4;
 
         filtersLabelY = y;
         y += LABEL_H;
@@ -97,12 +96,12 @@ public class OrganizeScreen extends Screen {
         y += LABEL_H;
         includeBox = filterBox(left, y, full, "panel.include", "panel.include_tip", "minecraft:stone, #minecraft:logs",
                 c.include, p -> includeProblems = p);
-        y += UiLayout.ROW + 2;
+        y += row + 2;
         excludeLabelY = y;
         y += LABEL_H;
         excludeBox = filterBox(left, y, full, "panel.exclude", "panel.exclude_tip", "minecraft:diamond, #minecraft:ores",
                 c.exclude, p -> excludeProblems = p);
-        y += UiLayout.ROW + 4;
+        y += row + 4;
 
         statusY = y;
         y += 14;
@@ -115,7 +114,7 @@ public class OrganizeScreen extends Screen {
         stopButton = this.addRenderableWidget(Widgets.plain(right, y, half, Lang.t("panel.stop"), Lang.t("panel.stop_tip"), b -> {
             if (ClientPlayNetworking.canSend(CancelPayload.TYPE)) ClientPlayNetworking.send(new CancelPayload());
         }));
-        y += UiLayout.ROW;
+        y += row;
         this.addRenderableWidget(Widgets.plain(left, y, full, Lang.t("gui.done"), null, b -> onClose()));
     }
 
@@ -128,7 +127,7 @@ public class OrganizeScreen extends Screen {
         box.setResponder(text -> {
             List<FilterCheck.Problem> found = FilterCheck.check(text, OrganizeScreen::itemExists);
             problems.accept(found);
-            box.setTextColor(found.isEmpty() ? 0xFFE0E0E0 : Widgets.RED);
+            box.setTextColor(found.isEmpty() ? 0xFFE0E0E0 : palette().negative());
         });
         box.setValue(value); // fires the responder, which sets the problems and the color for the saved text
         return this.addRenderableWidget(box);
@@ -161,13 +160,14 @@ public class OrganizeScreen extends Screen {
 
     /** Text and color of the status line, by priority: no server, bad filter, run in progress, ready. */
     private Component status(int[] color) {
-        color[0] = Widgets.RED;
+        Palette p0 = palette();
+        color[0] = p0.negative();
         if (!serverHasMod()) return Lang.t("panel.no_server");
-        color[0] = Widgets.YELLOW;
+        color[0] = p0.warning();
         FilterCheck.Problem p = !includeProblems.isEmpty() ? includeProblems.get(0)
                 : !excludeProblems.isEmpty() ? excludeProblems.get(0) : null;
         if (p != null) return Lang.t("panel.filter_problem", p.entry(), Lang.s("panel.problem_" + p.reason()));
-        color[0] = Widgets.GREY;
+        color[0] = p0.textMuted();
         if (running()) {
             ProgressPayload prog = ChestToShulkerClient.lastProgress;
             return Lang.t("panel.running", prog.itemsMoved(), prog.containersLeft());
@@ -182,20 +182,19 @@ public class OrganizeScreen extends Screen {
         stopButton.active = serverHasMod() && running();
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
-        int left = layout.left();
-        graphics.centeredText(this.font, this.title, this.width / 2, top, Widgets.WHITE);
-        graphics.text(this.font, Lang.t("panel.section_what"), left, whatLabelY, Widgets.GREY);
-        graphics.text(this.font, Lang.t("panel.section_filters"), left, filtersLabelY, Widgets.GREY);
-        graphics.text(this.font, Lang.t("panel.include"), left, includeLabelY, Widgets.WHITE);
-        graphics.text(this.font, Lang.t("panel.exclude"), left, excludeLabelY, Widgets.WHITE);
+        int left = layout().left();
+        Palette p = palette();
+        graphics.text(this.font, Lang.t("panel.section_what"), left, whatLabelY, p.textMuted());
+        graphics.text(this.font, Lang.t("panel.section_filters"), left, filtersLabelY, p.textMuted());
+        graphics.text(this.font, Lang.t("panel.include"), left, includeLabelY, p.text());
+        graphics.text(this.font, Lang.t("panel.exclude"), left, excludeLabelY, p.text());
         int[] color = new int[1];
         graphics.text(this.font, status(color), left, statusY, color[0]);
     }
 
     @Override
-    public void onClose() {
+    protected void onLeave() {
         saveText();
-        this.minecraft.setScreenAndShow(this.parent);
     }
 
     @Override
