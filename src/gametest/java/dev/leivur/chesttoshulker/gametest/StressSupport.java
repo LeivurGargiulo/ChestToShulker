@@ -68,7 +68,8 @@ final class StressSupport {
 
     static void giveShulkers(ServerPlayer player, int n) {
         player.getInventory().clearContent();
-        for (int i = 0; i < n; i++) player.getInventory().setItem(i, new ItemStack(Items.SHULKER_BOX));
+        // the job only uses shulkers in the main inventory (slots 9..35), never the hotbar
+        for (int i = 0; i < n && i < 27; i++) player.getInventory().setItem(9 + i, new ItemStack(Items.SHULKER_BOX));
     }
 
     static Map<String, Long> count(List<Container> chests, ServerPlayer player) {
