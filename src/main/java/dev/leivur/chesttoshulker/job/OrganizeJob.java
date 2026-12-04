@@ -61,6 +61,7 @@ public final class OrganizeJob {
     private int refCursor;
     private List<ShulkerBin> bins;
     private BinPlanner planner;
+    private StackPeeler peeler;
     private int moved;
     private int leftover;
     private final Set<Container> usedChests = new HashSet<>();
@@ -105,6 +106,11 @@ public final class OrganizeJob {
         } catch (RuntimeException e) {
             // Every move is applied to chest and shulker inside one tick, so stopping here never leaves items half moved.
             ChestToShulker.LOGGER.error("ChestToShulker job failed, stopping it", e);
+            try {
+                finishMove(); // items already taken from chests must reach their shulkers (or the floor)
+            } catch (RuntimeException e2) {
+                ChestToShulker.LOGGER.error("ChestToShulker could not flush after a failure", e2);
+            }
             phase = Phase.FINISHED;
             report(ProgressPayload.CANCELLED);
         }
@@ -152,11 +158,17 @@ public final class OrganizeJob {
     private void startMove() {
         bins = new ArrayList<>();
         var inv = player.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
+        for (int i = StackPeeler.FIRST_SLOT; i < StackPeeler.END_SLOT; i++) {
             ItemStack s = inv.getItem(i);
             if (ShulkerBin.isShulker(s)) bins.add(new ShulkerBin(i, s, mode));
         }
         planner = new BinPlanner(bins, mode, mixOverflow);
+        peeler = new StackPeeler(inv, bins, mode);
+        planner.setExpander(() -> {
+            ShulkerBin b = peeler.peel();
+            if (b != null) player.containerMenu.broadcastChanges();
+            return b;
+        });
         refs = new ArrayList<>();
         for (Source src : sources) {
             Container c = src.container();
@@ -168,8 +180,9 @@ public final class OrganizeJob {
         }
         refs.sort(Comparator.comparing(Ref::sortKey));
         phase = Phase.MOVE;
-        if (bins.isEmpty() || refs.isEmpty()) {
-            finish(bins.isEmpty() ? ProgressPayload.NO_SPACE : ProgressPayload.DONE);
+        boolean noBins = bins.isEmpty() && !peeler.hasStacks();
+        if (noBins || refs.isEmpty()) {
+            finish(noBins ? ProgressPayload.NO_SPACE : ProgressPayload.DONE);
         }
     }
 
@@ -218,7 +231,7 @@ public final class OrganizeJob {
         boolean any = false;
         for (ShulkerBin b : bins) {
             if (b.isDirty()) {
-                b.writeBack();
+                b.writeBack(player.getInventory(), this::dropAtPlayer);
                 any = true;
             }
         }
@@ -226,6 +239,15 @@ public final class OrganizeJob {
             player.getInventory().setChanged();
             player.containerMenu.broadcastChanges();
         }
+    }
+
+    /** Last-resort safety net: an item that has nowhere to go lands at the player's feet instead of vanishing. */
+    private void dropAtPlayer(ItemStack stack) {
+        if (stack.isEmpty()) return;
+        var e = new net.minecraft.world.entity.item.ItemEntity(level, player.getX(), player.getY() + 0.5, player.getZ(),
+                stack.copy());
+        e.setDefaultPickUpDelay();
+        level.addFreshEntity(e);
     }
 
     private void finishMove() {

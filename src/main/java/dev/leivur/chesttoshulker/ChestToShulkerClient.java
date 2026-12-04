@@ -52,11 +52,11 @@ public class ChestToShulkerClient implements ClientModInitializer {
             while (runKey.consumeClick()) sendRequest();
         });
 
-        // Button outside the inventory window, left side, aligned with its bottom edge.
+        // Button outside the inventory window, left side, aligned with its top edge.
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (!(screen instanceof InventoryScreen)) return;
             SpriteIconButton button = SpriteIconButton.builder(Lang.t("button.tooltip"),
-                            b -> client.setScreenAndShow(new OrganizeScreen(screen)), true)
+                            b -> sendRequest(), true)
                     .size(BUTTON_SIZE, BUTTON_SIZE)
                     .sprite(Identifier.fromNamespaceAndPath(ChestToShulker.MOD_ID, "organize"), 16, 16)
                     .build();
@@ -71,7 +71,7 @@ public class ChestToShulkerClient implements ClientModInitializer {
     private static void place(SpriteIconButton button, Screen screen) {
         AbstractContainerScreenAccessor window = (AbstractContainerScreenAccessor) screen;
         button.setX(Math.max(2, window.chesttoshulker$leftPos() - BUTTON_SIZE - 2));
-        button.setY(window.chesttoshulker$topPos() + window.chesttoshulker$imageHeight() - BUTTON_SIZE);
+        button.setY(window.chesttoshulker$topPos());
     }
 
     public static void sendRequest() {
@@ -92,7 +92,7 @@ public class ChestToShulkerClient implements ClientModInitializer {
             ResultToast.show(client, p);
             return;
         }
-        if (client.player != null) {
+        if (client.player != null && ClientConfig.get().showToast) {
             String key = p.state() == ProgressPayload.SCANNING ? "progress.scanning" : "progress.moving";
             client.gui.hud.setOverlayMessage(Lang.t(key, p.itemsMoved(), p.containersLeft()), false);
         }

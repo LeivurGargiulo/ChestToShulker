@@ -90,14 +90,40 @@ class BinPlannerTest {
 
     @Test
     void touchedAndDistinctItemsAreTracked() {
-        ShulkerBin b = bin(0, GroupMode.MIXED);
+        net.minecraft.world.SimpleContainer inv = new net.minecraft.world.SimpleContainer(1);
+        inv.setItem(0, new ItemStack(Items.SHULKER_BOX));
+        ShulkerBin b = new ShulkerBin(0, inv.getItem(0), GroupMode.MIXED);
         assertFalse(b.isTouched());
         assertEquals(0, b.distinctItems());
         b.insert(new ItemStack(Items.STONE, 5));
         b.insert(new ItemStack(Items.DIRT, 5));
         assertTrue(b.isTouched());
         assertEquals(2, b.distinctItems());
-        b.writeBack();
+        b.writeBack(inv, x -> fail("nothing should overflow"));
         assertTrue(b.isTouched()); // stays set after the write-back so the toast can count it
+    }
+
+    @Test
+    void expanderSuppliesBinsWhenNoneLeft() {
+        List<ShulkerBin> bins = new java.util.ArrayList<>();
+        int[] spare = {2};
+        BinPlanner p = new BinPlanner(bins, GroupMode.PER_ITEM, false);
+        p.setExpander(() -> {
+            if (spare[0]-- <= 0) return null;
+            ShulkerBin b = bin(bins.size(), GroupMode.PER_ITEM);
+            bins.add(b);
+            return b;
+        });
+        int leftover = 0;
+        for (int i = 0; i < 60; i++) leftover += p.place(new ItemStack(Items.STONE, 64)).getCount();
+        assertEquals(6 * 64, leftover); // two shulkers = 54 stacks, the rest stays behind
+        assertEquals(2, bins.size());
+    }
+
+    @Test
+    void stackedEmptyShulkersAreRecognised() {
+        assertTrue(ShulkerBin.isStackedEmpty(new ItemStack(Items.SHULKER_BOX, 5)));
+        assertFalse(ShulkerBin.isStackedEmpty(new ItemStack(Items.SHULKER_BOX, 1)));
+        assertFalse(ShulkerBin.isStackedEmpty(new ItemStack(Items.STONE, 5)));
     }
 }

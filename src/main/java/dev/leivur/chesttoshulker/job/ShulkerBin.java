@@ -21,6 +21,8 @@ public final class ShulkerBin {
     private final Set<String> keys = new HashSet<>();
     private final GroupMode mode;
     private boolean dirty;
+    /** Everything inserted since the last write-back, so it can be handed back if the shulker vanished meanwhile. */
+    private final java.util.List<ItemStack> added = new java.util.ArrayList<>();
     private boolean touched;
 
     public ShulkerBin(int inventorySlot, ItemStack shulker, GroupMode mode) {
@@ -33,6 +35,13 @@ public final class ShulkerBin {
     public static boolean isShulker(ItemStack s) {
         return !s.isEmpty() && s.getCount() == 1 && s.getItem() instanceof net.minecraft.world.item.BlockItem bi
                 && bi.getBlock() instanceof net.minecraft.world.level.block.ShulkerBoxBlock;
+    }
+
+    /** True for a Carpet stack of several empty shulker boxes (only empty ones can stack). */
+    public static boolean isStackedEmpty(ItemStack s) {
+        return !s.isEmpty() && s.getCount() > 1 && s.getItem() instanceof net.minecraft.world.item.BlockItem bi
+                && bi.getBlock() instanceof net.minecraft.world.level.block.ShulkerBoxBlock
+                && s.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItems().iterator().hasNext() == false;
     }
 
     private void load(ItemStack stack) {
@@ -53,10 +62,11 @@ public final class ShulkerBin {
      * contents, moved it or dropped it since the last tick; the real stack always wins. A shulker that is gone stops
      * being used, so nothing is ever written into a stale copy.
      */
-    public void refresh(net.minecraft.world.entity.player.Inventory inv) {
+    public void refresh(net.minecraft.world.Container inv) {
         ItemStack current = inv.getItem(inventorySlot);
         load(current);
         dirty = false;
+        added.clear();
     }
 
     public boolean isUsable() {
@@ -100,6 +110,7 @@ public final class ShulkerBin {
             int space = s.getMaxStackSize() - s.getCount();
             int move = Math.min(space, rest.getCount());
             if (move > 0) {
+                added.add(rest.copyWithCount(move));
                 s.grow(move);
                 rest.shrink(move);
                 dirty = true;
@@ -108,6 +119,7 @@ public final class ShulkerBin {
         for (int i = 0; i < SIZE && !rest.isEmpty(); i++) {
             if (!items.get(i).isEmpty()) continue;
             int move = Math.min(rest.getMaxStackSize(), rest.getCount());
+            added.add(rest.copyWithCount(move));
             items.set(i, rest.copyWithCount(move));
             rest.shrink(move);
             dirty = true;
@@ -133,9 +145,19 @@ public final class ShulkerBin {
         return dirty;
     }
 
-    public void writeBack() {
-        if (!dirty || !usable) return;
-        shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(items));
+    /**
+     * Writes the contents into the shulker item. If that shulker is no longer in its slot (moved, dropped, replaced),
+     * nothing is written into a stale copy: what was inserted this tick goes to {@code overflow} instead, so items are
+     * never lost and never duplicated.
+     */
+    public void writeBack(net.minecraft.world.Container inv, java.util.function.Consumer<ItemStack> overflow) {
+        if (!dirty) return;
+        if (usable && inv.getItem(inventorySlot) == shulker && isShulker(shulker)) {
+            shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(items));
+        } else {
+            for (ItemStack a : added) overflow.accept(a);
+        }
+        added.clear();
         dirty = false;
     }
 }

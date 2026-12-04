@@ -21,7 +21,7 @@
   "options.title": "Opciones de ChestToShulker",
   "options.language": "Idioma",
   "options.language_auto": "Automático",
-  "options.toast": "Cartel de resultado",
+  "options.toast": "Avisos",
   "button.tooltip": "ChestToShulker: guardar los cofres cercanos en tus shulkers",
   "progress.scanning": "Buscando cofres...",
   "progress.moving": "%1$s ítems movidos, faltan %2$s stacks",
@@ -53,7 +53,7 @@
   "panel.running": "En curso: %1$s ítems movidos, %2$s stacks restantes",
   "panel.ready": "Listo.",
   "options.language_tip": "Idioma de las pantallas de este mod. Auto sigue el idioma del juego.",
-  "options.toast_tip": "Muestra un cartel con el resultado cuando termina una tarea.",
+  "options.toast_tip": "Muestra el texto de progreso y el cartel de resultado. Apagado oculta ambos.",
   "chesttoshulker.disabled": "ChestToShulker está desactivado en este servidor",
   "chesttoshulker.disabled_here": "ChestToShulker está desactivado en esta dimensión"
 }

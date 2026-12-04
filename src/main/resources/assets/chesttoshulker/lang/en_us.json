@@ -21,7 +21,7 @@
   "options.title": "ChestToShulker options",
   "options.language": "Language",
   "options.language_auto": "Auto",
-  "options.toast": "Result pop-up",
+  "options.toast": "Notifications",
   "button.tooltip": "ChestToShulker: move nearby chests into your shulkers",
   "progress.scanning": "Scanning chests...",
   "progress.moving": "Moved %1$s items, %2$s stacks left",
@@ -53,7 +53,7 @@
   "panel.running": "Running: %1$s items moved, %2$s stacks left",
   "panel.ready": "Ready.",
   "options.language_tip": "Language of this mod's screens. Auto follows the game language.",
-  "options.toast_tip": "Show a pop-up with the result when a run ends.",
+  "options.toast_tip": "Show the progress text and the result pop-up. Off hides both.",
   "chesttoshulker.disabled": "ChestToShulker is turned off on this server",
   "chesttoshulker.disabled_here": "ChestToShulker is turned off in this dimension"
 }

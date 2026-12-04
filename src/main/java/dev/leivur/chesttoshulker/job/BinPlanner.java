@@ -11,11 +11,17 @@ public final class BinPlanner {
     private final List<ShulkerBin> bins;
     private final GroupMode mode;
     private final boolean mixOverflow;
+    private java.util.function.Supplier<ShulkerBin> expander;
 
     public BinPlanner(List<ShulkerBin> bins, GroupMode mode, boolean mixOverflow) {
         this.bins = bins;
         this.mode = mode;
         this.mixOverflow = mixOverflow;
+    }
+
+    /** Hands out one more empty shulker (peeled off a Carpet stack) when the current bins ran out; null if none. */
+    public void setExpander(java.util.function.Supplier<ShulkerBin> expander) {
+        this.expander = expander;
     }
 
     /** Places the stack; returns the remainder that did not fit anywhere. */
@@ -31,6 +37,12 @@ public final class BinPlanner {
         for (ShulkerBin b : bins) {
             if (rest.isEmpty()) return rest;
             if (b.isEmptyBin()) rest = b.insert(rest);
+        }
+        // 2b) peel fresh shulkers off stacked ones while the inventory has room for them
+        while (!rest.isEmpty() && expander != null) {
+            ShulkerBin fresh = expander.get();
+            if (fresh == null) break;
+            rest = fresh.insert(rest);
         }
         // 3) optionally spill into any bin with room
         if (mixOverflow) {
