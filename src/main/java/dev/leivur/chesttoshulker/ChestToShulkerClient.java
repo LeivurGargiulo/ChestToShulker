@@ -14,7 +14,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import dev.leivur.ui.overlay.ScreenButtons;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.SpriteIconButton;
@@ -64,7 +63,7 @@ public class ChestToShulkerClient implements ClientModInitializer {
             button.setTooltip(Tooltip.create(Lang.t("button.tooltip")));
             // The window slides sideways when the recipe book opens, so the default spot is asked every frame.
             // The player can hide or drag it (Mod Menu, LeivurUI, "Screen buttons").
-            ScreenButtons.add(screen, ChestToShulker.MOD_ID + ":organize", Component.translatable("chesttoshulker.screen_button.organize"),
+            UiButtons.add(screen, ChestToShulker.MOD_ID + ":organize", "chesttoshulker.screen_button.organize",
                     button, () -> defaultPos(screen));
         });
     }
