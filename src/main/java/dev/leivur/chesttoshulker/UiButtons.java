@@ -18,8 +18,17 @@ final class UiButtons {
     }
 
     static void add(Screen screen, String id, String nameKey, AbstractWidget button, Supplier<int[]> defaultPos) {
+        add(screen, id, nameKey, button, defaultPos, false);
+    }
+
+    /**
+     * @param hiddenByDefault the button starts hidden the first time; the player turns it on in LeivurUI, "Screen buttons".
+     *                        Without LeivurUI there is no way to turn it on, so it is shown.
+     */
+    static void add(Screen screen, String id, String nameKey, AbstractWidget button, Supplier<int[]> defaultPos,
+                    boolean hiddenByDefault) {
         if (FabricLoader.getInstance().isModLoaded("leivurui")) {
-            Lib.add(screen, id, nameKey, button, defaultPos);
+            Lib.add(screen, id, nameKey, button, defaultPos, hiddenByDefault);
             return;
         }
         Screens.getWidgets(screen).add(button);
@@ -33,8 +42,22 @@ final class UiButtons {
     }
 
     private static final class Lib {
-        static void add(Screen screen, String id, String nameKey, AbstractWidget button, Supplier<int[]> defaultPos) {
+        static void add(Screen screen, String id, String nameKey, AbstractWidget button, Supplier<int[]> defaultPos,
+                        boolean hiddenByDefault) {
+            if (hiddenByDefault) hideOnFirstRun(id);
             dev.leivur.ui.overlay.ScreenButtons.add(screen, id, Component.translatable(nameKey), button, defaultPos);
+        }
+
+        /** Saves "hidden" for the id once, unless the player already has a saved choice for it. */
+        private static void hideOnFirstRun(String id) {
+            var cfg = dev.leivur.chesttoshulker.data.ClientConfig.get();
+            if (cfg.unloadButtonSeeded) return;
+            cfg.unloadButtonSeeded = true;
+            dev.leivur.chesttoshulker.data.ClientConfig.save();
+            var prefs = dev.leivur.ui.overlay.ButtonStore.prefs();
+            if (prefs.savedIds().contains(id)) return;
+            prefs.setEnabled(id, false);
+            dev.leivur.ui.overlay.ButtonStore.save();
         }
     }
 }

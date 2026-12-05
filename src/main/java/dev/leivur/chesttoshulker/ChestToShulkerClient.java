@@ -64,7 +64,7 @@ public class ChestToShulkerClient implements ClientModInitializer {
                         .build();
                 unload.setTooltip(Tooltip.create(Lang.t("unload.tooltip")));
                 UiButtons.add(screen, ChestToShulker.MOD_ID + ":unload", "chesttoshulker.screen_button.unload",
-                        unload, () -> defaultPos(screen));
+                        unload, () -> defaultPos(screen), true);
                 return;
             }
             if (!(screen instanceof InventoryScreen)) return;
