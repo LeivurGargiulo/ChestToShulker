@@ -55,5 +55,6 @@
   "options.language_tip": "Language of this mod's screens. Auto follows the game language.",
   "options.toast_tip": "Show the progress text and the result pop-up. Off hides both.",
   "chesttoshulker.disabled": "ChestToShulker is turned off on this server",
-  "chesttoshulker.disabled_here": "ChestToShulker is turned off in this dimension"
+  "chesttoshulker.disabled_here": "ChestToShulker is turned off in this dimension",
+  "chesttoshulker.screen_button.organize": "ChestToShulker: organize"
 }

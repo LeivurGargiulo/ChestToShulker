@@ -64,7 +64,7 @@ public class ChestToShulkerClient implements ClientModInitializer {
             button.setTooltip(Tooltip.create(Lang.t("button.tooltip")));
             // The window slides sideways when the recipe book opens, so the default spot is asked every frame.
             // The player can hide or drag it (Mod Menu, LeivurUI, "Screen buttons").
-            ScreenButtons.add(screen, ChestToShulker.MOD_ID + ":organize", Component.literal("ChestToShulker: Organize"),
+            ScreenButtons.add(screen, ChestToShulker.MOD_ID + ":organize", Component.translatable("chesttoshulker.screen_button.organize"),
                     button, () -> defaultPos(screen));
         });
     }
