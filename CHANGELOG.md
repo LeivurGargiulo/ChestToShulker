@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.0
+- New unload button on open chests, double chests and barrels: empties up to 2 full shulker boxes from your inventory into the open container, instantly. Whatever does not fit stays in its shulker. Movable/hideable like the organize button.
+
 ## 0.3.0
 - New server options `enabled` and `disabledDimensions`.
 - New operator commands `/chesttoshulker show|get|set|reload`; changes apply without a restart (categories included).

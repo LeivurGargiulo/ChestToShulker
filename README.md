@@ -28,6 +28,8 @@ does the moving, the client only sends a request and shows progress. In singlepl
 - **Result pop-up**: when a run ends you get a toast with what happened: items moved from how many chests into how
   many shulkers, how many items did not fit (not enough shulker space), and whether items were mixed or not.
 - **Panel checks**: item filters turn red and the status line names the bad entry (unknown item, invalid id or tag); Start is disabled until they are fixed or when the server does not have the mod; while a run is active the status line shows live progress and Stop is enabled. Every control has a tooltip.
+- **Unload button** (inverse): with a chest, double chest or barrel open, the button on its left empties up to 2 full shulker boxes
+  from your inventory into it. What does not fit stays in the shulker.
 - **Options** (button in the panel, or Mod Menu): language (Auto / English / Español) and the pop-up on/off.
 
 ![Panel](docs/panel.png)

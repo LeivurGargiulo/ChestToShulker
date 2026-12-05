@@ -57,5 +57,10 @@
   "chesttoshulker.disabled": "ChestToShulker is turned off on this server",
   "chesttoshulker.disabled_here": "ChestToShulker is turned off in this dimension",
   "chesttoshulker.screen_button.organize": "ChestToShulker: organize",
-  "need_leivurui": "ChestToShulker: install LeivurUI to open the panel."
+  "need_leivurui": "ChestToShulker: install LeivurUI to open the panel.",
+  "unload.tooltip": "Empty full shulker boxes into this chest",
+  "chesttoshulker.screen_button.unload": "ChestToShulker: unload shulkers",
+  "chesttoshulker.unload.done": "Moved %s items from %s shulker(s) into the chest",
+  "chesttoshulker.unload.no_shulkers": "No full shulker boxes in your inventory",
+  "chesttoshulker.unload.chest_full": "The chest has no room"
 }

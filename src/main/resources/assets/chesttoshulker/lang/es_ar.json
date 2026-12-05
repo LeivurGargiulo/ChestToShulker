@@ -57,5 +57,10 @@
   "chesttoshulker.disabled": "ChestToShulker está desactivado en este servidor",
   "chesttoshulker.disabled_here": "ChestToShulker está desactivado en esta dimensión",
   "chesttoshulker.screen_button.organize": "ChestToShulker: ordenar en shulkers",
-  "need_leivurui": "ChestToShulker: instalá LeivurUI para abrir el panel."
+  "need_leivurui": "ChestToShulker: instalá LeivurUI para abrir el panel.",
+  "unload.tooltip": "Vaciar las shulkers llenas en este cofre",
+  "chesttoshulker.screen_button.unload": "ChestToShulker: descargar shulkers",
+  "chesttoshulker.unload.done": "Se pasaron %s items de %s shulker(s) al cofre",
+  "chesttoshulker.unload.no_shulkers": "No hay shulkers llenas en tu inventario",
+  "chesttoshulker.unload.chest_full": "El cofre no tiene lugar"
 }
