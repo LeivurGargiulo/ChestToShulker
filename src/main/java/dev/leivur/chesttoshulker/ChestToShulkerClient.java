@@ -87,7 +87,7 @@ public class ChestToShulkerClient implements ClientModInitializer {
     /** The panel needs LeivurUI; without it say so instead of crashing. */
     private static void openPanel(Minecraft client) {
         if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("leivurui")) {
-            client.player.sendOverlayMessage(Component.literal("ChestToShulker: install LeivurUI to open the panel."));
+            client.player.sendOverlayMessage(dev.leivur.chesttoshulker.data.Lang.t("need_leivurui"));
             return;
         }
         client.setScreenAndShow(new OrganizeScreen(client.gui.screen()));

@@ -56,5 +56,6 @@
   "options.toast_tip": "Muestra el texto de progreso y el cartel de resultado. Apagado oculta ambos.",
   "chesttoshulker.disabled": "ChestToShulker está desactivado en este servidor",
   "chesttoshulker.disabled_here": "ChestToShulker está desactivado en esta dimensión",
-  "chesttoshulker.screen_button.organize": "ChestToShulker: ordenar en shulkers"
+  "chesttoshulker.screen_button.organize": "ChestToShulker: ordenar en shulkers",
+  "need_leivurui": "ChestToShulker: instalá LeivurUI para abrir el panel."
 }

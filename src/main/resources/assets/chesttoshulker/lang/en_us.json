@@ -56,5 +56,6 @@
   "options.toast_tip": "Show the progress text and the result pop-up. Off hides both.",
   "chesttoshulker.disabled": "ChestToShulker is turned off on this server",
   "chesttoshulker.disabled_here": "ChestToShulker is turned off in this dimension",
-  "chesttoshulker.screen_button.organize": "ChestToShulker: organize"
+  "chesttoshulker.screen_button.organize": "ChestToShulker: organize",
+  "need_leivurui": "ChestToShulker: install LeivurUI to open the panel."
 }
