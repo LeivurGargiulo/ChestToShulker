@@ -14,7 +14,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import dev.leivur.ui.overlay.ScreenButtons;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.SpriteIconButton;
@@ -62,17 +62,16 @@ public class ChestToShulkerClient implements ClientModInitializer {
                     .sprite(Identifier.fromNamespaceAndPath(ChestToShulker.MOD_ID, "organize"), 16, 16)
                     .build();
             button.setTooltip(Tooltip.create(Lang.t("button.tooltip")));
-            place(button, screen);
-            Screens.getWidgets(screen).add(button);
-            // The window slides sideways when the recipe book opens, so follow it every frame.
-            ScreenEvents.beforeExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> place(button, s));
+            // The window slides sideways when the recipe book opens, so the default spot is asked every frame.
+            // The player can hide or drag it (Mod Menu, LeivurUI, "Screen buttons").
+            ScreenButtons.add(screen, ChestToShulker.MOD_ID + ":organize", Component.literal("ChestToShulker: Organize"),
+                    button, () -> defaultPos(screen));
         });
     }
 
-    private static void place(SpriteIconButton button, Screen screen) {
+    private static int[] defaultPos(Screen screen) {
         AbstractContainerScreenAccessor window = (AbstractContainerScreenAccessor) screen;
-        button.setX(Math.max(2, window.chesttoshulker$leftPos() - BUTTON_SIZE - 2));
-        button.setY(window.chesttoshulker$topPos());
+        return new int[]{Math.max(2, window.chesttoshulker$leftPos() - BUTTON_SIZE - 2), window.chesttoshulker$topPos()};
     }
 
     public static void sendRequest() {

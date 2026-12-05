@@ -32,7 +32,7 @@
     "fabric-api": "*"
   },
   "recommends": {
-    "leivurui": ">=0.1.9"
+    "leivurui": ">=0.2.0"
   },
   "suggests": {
     "easyshulkerboxes": "*",
