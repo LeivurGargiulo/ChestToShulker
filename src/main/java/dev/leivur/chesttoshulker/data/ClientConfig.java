@@ -27,8 +27,6 @@ public class ClientConfig {
     public Language language = Language.AUTO;
     /** Show the result toast when a run ends. */
     public boolean showToast = true;
-    /** The unload button was already set to hidden once (first run), so the player's later choice is respected. */
-    public boolean unloadButtonSeeded = false;
 
     public static ClientConfig get() {
         return instance;

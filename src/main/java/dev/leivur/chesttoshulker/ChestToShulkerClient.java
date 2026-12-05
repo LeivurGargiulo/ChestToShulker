@@ -9,7 +9,6 @@ import dev.leivur.chesttoshulker.gui.ResultToast;
 import dev.leivur.chesttoshulker.mixin.AbstractContainerScreenAccessor;
 import dev.leivur.chesttoshulker.net.ProgressPayload;
 import dev.leivur.chesttoshulker.net.RequestPayload;
-import dev.leivur.chesttoshulker.net.UnloadPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -55,18 +54,6 @@ public class ChestToShulkerClient implements ClientModInitializer {
 
         // Button outside the inventory window, left side, aligned with its top edge.
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
-            if (screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen cs
-                    && cs.getMenu() instanceof net.minecraft.world.inventory.ChestMenu) {
-                SpriteIconButton unload = SpriteIconButton.builder(Lang.t("unload.tooltip"),
-                                b -> sendUnload(), true)
-                        .size(BUTTON_SIZE, BUTTON_SIZE)
-                        .sprite(Identifier.fromNamespaceAndPath(ChestToShulker.MOD_ID, "unload"), 16, 16)
-                        .build();
-                unload.setTooltip(Tooltip.create(Lang.t("unload.tooltip")));
-                UiButtons.add(screen, ChestToShulker.MOD_ID + ":unload", "chesttoshulker.screen_button.unload",
-                        unload, () -> defaultPos(screen), true);
-                return;
-            }
             if (!(screen instanceof InventoryScreen)) return;
             SpriteIconButton button = SpriteIconButton.builder(Lang.t("button.tooltip"),
                             b -> sendRequest(), true)
@@ -84,10 +71,6 @@ public class ChestToShulkerClient implements ClientModInitializer {
     private static int[] defaultPos(Screen screen) {
         AbstractContainerScreenAccessor window = (AbstractContainerScreenAccessor) screen;
         return new int[]{Math.max(2, window.chesttoshulker$leftPos() - BUTTON_SIZE - 2), window.chesttoshulker$topPos()};
-    }
-
-    public static void sendUnload() {
-        if (ClientPlayNetworking.canSend(UnloadPayload.TYPE)) ClientPlayNetworking.send(new UnloadPayload());
     }
 
     public static void sendRequest() {

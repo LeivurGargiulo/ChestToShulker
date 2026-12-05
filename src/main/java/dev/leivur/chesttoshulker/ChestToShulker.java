@@ -9,9 +9,6 @@ import dev.leivur.chesttoshulker.job.OrganizeJob;
 import dev.leivur.chesttoshulker.net.CancelPayload;
 import dev.leivur.chesttoshulker.net.ProgressPayload;
 import dev.leivur.chesttoshulker.net.RequestPayload;
-import dev.leivur.chesttoshulker.net.UnloadPayload;
-import dev.leivur.chesttoshulker.job.ShulkerUnloader;
-import net.minecraft.world.inventory.ChestMenu;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -37,7 +34,6 @@ public class ChestToShulker implements ModInitializer {
         Grouper.reload(ModConfig.get());
         PayloadTypeRegistry.serverboundPlay().register(RequestPayload.TYPE, RequestPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(CancelPayload.TYPE, CancelPayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(UnloadPayload.TYPE, UnloadPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ProgressPayload.TYPE, ProgressPayload.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(RequestPayload.TYPE, (payload, context) ->
@@ -48,8 +44,6 @@ public class ChestToShulker implements ModInitializer {
                     if (job != null) job.cancel();
                 }));
 
-        ServerPlayNetworking.registerGlobalReceiver(UnloadPayload.TYPE, (payload, context) ->
-                context.server().execute(() -> unload(context.player())));
 
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
                 dispatcher.register(ChestCommands.build()));
@@ -115,37 +109,5 @@ public class ChestToShulker implements ModInitializer {
         startJob(player, options, p -> {
             if (ServerPlayNetworking.canSend(player, ProgressPayload.TYPE)) ServerPlayNetworking.send(player, p);
         });
-    }
-
-    static void unload(ServerPlayer player) {
-        UUID id = player.getUUID();
-        if (JOBS.containsKey(id) || !player.isAlive() || player.isSpectator()) return;
-        ModConfig cfg = ModConfig.get();
-        if (!cfg.enabled) {
-            player.sendSystemMessage(Component.translatable("chesttoshulker.disabled"), true);
-            return;
-        }
-        if (cfg.disabledDimensions.contains(player.level().dimension().identifier().toString())) {
-            player.sendSystemMessage(Component.translatable("chesttoshulker.disabled_here"), true);
-            return;
-        }
-        if (!(player.containerMenu instanceof ChestMenu menu) || !menu.stillValid(player)) return;
-        long now = player.level().getGameTime();
-        Long until = COOLDOWN.get(id);
-        if (until != null && now < until) {
-            player.sendSystemMessage(Component.translatable("chesttoshulker.cooldown"), true);
-            return;
-        }
-        COOLDOWN.put(id, now + Math.min(cfg.cooldownTicks, 10));
-        var black = ItemMatcher.parse(cfg.blacklist);
-        var white = ItemMatcher.parse(cfg.whitelist);
-        ShulkerUnloader.Result r = ShulkerUnloader.unload(player.getInventory(), menu.getContainer(),
-                s -> !black.matches(s) && (white.isEmpty() || white.matches(s)));
-        menu.broadcastChanges();
-        player.sendSystemMessage(switch (r.status()) {
-            case NO_SHULKERS -> Component.translatable("chesttoshulker.unload.no_shulkers");
-            case CHEST_FULL -> Component.translatable("chesttoshulker.unload.chest_full");
-            case OK -> Component.translatable("chesttoshulker.unload.done", r.moved(), r.shulkers());
-        }, true);
     }
 }

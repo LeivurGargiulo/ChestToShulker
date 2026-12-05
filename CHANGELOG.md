@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1
+- The unload button (empty full shulkers into an open chest) moved to StashRange, which is about moving items between your inventory and containers. Nothing else changes.
+
 ## 0.5.0
 - New unload button on open chests, double chests and barrels: empties up to 2 full shulker boxes from your inventory into the open container, instantly. Whatever does not fit stays in its shulker. Hidden by default: turn it on in LeivurUI, "Screen buttons" (without LeivurUI it is always shown).
 
